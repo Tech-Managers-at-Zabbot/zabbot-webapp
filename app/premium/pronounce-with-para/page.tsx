@@ -24,6 +24,9 @@ const PronounceWithPara = () => {
     const { mutate: logUserStreak } = useLogUserStreak();
 
     const filteredPwpItems = pronunciations?.data.filter((item: PronunciationProps) => {
+        // Preserve historical learner attempts while hiding the duplicate MAN catalog tile.
+        // The canonical "Man" reference remains available for new Pàrà practice.
+        if (item.id === "11f51a76-faa1-4eaa-866e-78e99830123c") return false;
         // Normalize the user's search term once
         const normalizedTerm = normalizeYorubaString(searchTerm);
 
