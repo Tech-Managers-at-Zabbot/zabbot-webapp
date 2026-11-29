@@ -8,6 +8,7 @@ import ParaPitchGraph, { type ParaPitchFeedback } from '@/components/general/Par
 import ParaScoringDiagnosticsPanel, { type ParaScoringDiagnostics } from '@/components/general/ParaScoringDiagnosticsPanel';
 import { convertRecordingToWav } from '@/lib/audio/convertRecordingToWav';
 import { formatYorubaDisplayWord, formatTonePattern } from '@/lib/para/formatTone';
+import { selectParaReferenceVoice } from '@/lib/para/referenceEligibility';
 
 const generateRandomString = (length = 6) => {
     return Math.random().toString(36).substring(2, 2 + length);
@@ -30,7 +31,7 @@ type ReferenceVoice = 'maleVoice' | 'femaleVoice';
 // Listen and scoring must always use the same choice throughout this screen.
 const PwpTipScreen: React.FC<{ data: PronunciationProps }> = ({ data }) => {
     const [referenceVoice] = React.useState<ReferenceVoice>(
-        () => Math.random() < 0.5 ? 'maleVoice' : 'femaleVoice'
+        () => selectParaReferenceVoice(data.id)
     );
     const [speaking, setSpeaking] = React.useState(false);
     const [isRecording, setIsRecording] = React.useState(false);

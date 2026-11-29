@@ -56,7 +56,7 @@ test("Pàrà randomly selects one voice per word and uses it for both Listen and
   const page = file("app/premium/pronounce-with-para/page.tsx");
   assert.match(standalone, /type ReferenceVoice = 'maleVoice' \| 'femaleVoice'/);
   assert.match(standalone, /React\.useState<ReferenceVoice>\(/);
-  assert.match(standalone, /Math\.random\(\) < 0\.5 \? 'maleVoice' : 'femaleVoice'/);
+  assert.match(standalone, /selectParaReferenceVoice\(data\.id\)/);
   assert.match(standalone, /handleListen\(data\[referenceVoice\]\)/);
   assert.match(standalone, /formData\.append\("voice", referenceVoice\)/);
   assert.match(page, /<SelectedPwpScreen key=\{selectedPwpItem\.id\}/);
@@ -114,4 +114,27 @@ test("all English sidebar words use same gold as main Pàrà tone names", () => 
   assert.match(sidebar, /text-\[#F9C10F\] pt-\[4px\] pl-\[30px\]/);
   assert.match(sidebar, /\{item\.englishWord\}/);
   assert.match(detail, /text-\[#F9C10F\]/);
+});
+
+test("female-only approval IDs cannot randomly select rejected male reference", () => {
+  const ts = require("typescript");
+  const Module = require("node:module");
+  const m = new Module(path.join(root, "lib/para/referenceEligibility.ts"), module);
+  m.filename = path.join(root, "lib/para/referenceEligibility.ts");
+  m.paths = module.paths;
+  m._compile(ts.transpileModule(file("lib/para/referenceEligibility.ts"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 }
+  }).outputText, m.filename);
+  const { selectParaReferenceVoice, FEMALE_ONLY_REFERENCE_IDS } = m.exports;
+  assert.equal(FEMALE_ONLY_REFERENCE_IDS.size, 6);
+  for (const id of FEMALE_ONLY_REFERENCE_IDS) {
+    assert.equal(selectParaReferenceVoice(id, 0), "femaleVoice");
+    assert.equal(selectParaReferenceVoice(id, 0.99), "femaleVoice");
+  }
+  assert.equal(selectParaReferenceVoice("f2c5eaa6-1e60-4d5a-b72d-0fb7f5bbcc55", 0), "maleVoice");
+  assert.equal(selectParaReferenceVoice("f2c5eaa6-1e60-4d5a-b72d-0fb7f5bbcc55", 0.99), "femaleVoice");
+  const screen = file("components/premium/pwp/SelectedPwpScreen.tsx");
+  assert.match(screen, /selectParaReferenceVoice\(data\.id\)/);
+  assert.match(screen, /handleListen\(data\[referenceVoice\]\)/);
+  assert.match(screen, /formData\.append\("voice", referenceVoice\)/);
 });
