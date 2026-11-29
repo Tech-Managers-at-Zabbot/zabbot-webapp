@@ -56,7 +56,7 @@ test("Pàrà randomly selects one voice per word and uses it for both Listen and
   const page = file("app/premium/pronounce-with-para/page.tsx");
   assert.match(standalone, /type ReferenceVoice = 'maleVoice' \| 'femaleVoice'/);
   assert.match(standalone, /React\.useState<ReferenceVoice>\(/);
-  assert.match(standalone, /Math\.random\(\) < 0\.5 \? 'maleVoice' : 'femaleVoice'/);
+  assert.match(standalone, /selectParaReferenceVoice\(data\.id\)/);
   assert.match(standalone, /handleListen\(data\[referenceVoice\]\)/);
   assert.match(standalone, /formData\.append\("voice", referenceVoice\)/);
   assert.match(page, /<SelectedPwpScreen key=\{selectedPwpItem\.id\}/);
