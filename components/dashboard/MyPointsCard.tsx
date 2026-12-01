@@ -9,12 +9,32 @@ type Award = { activityType: Activity; points: number; activityReference: string
 type MyPointsData = {
   today: number;
   week: number;
+  learnerTimeZone: string;
   allTime: number;
   breakdown: { activity: Activity; points: number }[];
   history: Award[];
   totalHistory: number;
   nextOffset: number | null;
   historicalPointsNote: string | null;
+};
+const historyLabels: Record<Activity, string> = {
+  word_of_the_day: "Word of the Day completed",
+  flashcards: "Flashcards completed",
+  para: "Pàrà pronunciation",
+  ore: "Ọ̀rẹ́ conversations",
+  owe: "Òwe listening completed",
+  quiz: "Quiz — first attempt correct",
+};
+const formatActivityTime = (timestamp: string, zone: string | undefined): string => {
+  try {
+    return new Date(timestamp).toLocaleString("en-US", {
+      dateStyle: "medium", timeStyle: "short", timeZone: zone || "UTC",
+    });
+  } catch {
+    return new Date(timestamp).toLocaleString("en-US", {
+      dateStyle: "medium", timeStyle: "short", timeZone: "UTC",
+    });
+  }
 };
 const labels: { key: Activity; label: string; symbol: string }[] = [
   { key: "word_of_the_day", label: "Word of the Day", symbol: "◖" },
@@ -110,10 +130,10 @@ export default function MyPointsCard() {
                 className="flex items-start justify-between gap-2 text-xs">
                 <div className="min-w-0">
                   <p className="font-medium text-gray-950">
-                    {labels.find(item => item.key === event.activityType)?.label ?? "Learning activity"}
+                    {historyLabels[event.activityType] ?? "Learning activity"}
                   </p>
                   <time className="mt-1 block text-gray-500" dateTime={event.awardedAt}>
-                    {new Date(event.awardedAt).toLocaleString()}
+                    {formatActivityTime(event.awardedAt, summary?.learnerTimeZone)}
                   </time>
                 </div>
                 <span className="shrink-0 font-semibold text-green-700">+{event.points}</span>
