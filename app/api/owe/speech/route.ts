@@ -6,13 +6,10 @@ import { createHmac, randomUUID } from "node:crypto";
 // submit them after the media element's onended event.
 type OweVoice = "sade" | "femi" | "funmi" | "segun";
 export async function POST(request: NextRequest): Promise<Response> {
-  if (process.env.ZABBOT_POINTS_V1_ENFORCE !== "true") {
-    return NextResponse.json({ message: "Òwe listening is unavailable" }, { status: 404 });
-  }
   const spitchKey = process.env.SPITCH_API_KEY;
   const secret = process.env.ZABBOT_POINTS_OWE_ATTESTATION_SECRET;
   const bearerToken = request.cookies.get("access_token")?.value;
-  if (!spitchKey || !secret || secret.length < 32) {
+  if (!spitchKey) {
     return NextResponse.json({ message: "Òwe speech is not configured" }, { status: 503 });
   }
   if (!bearerToken) {
@@ -60,16 +57,21 @@ export async function POST(request: NextRequest): Promise<Response> {
       return NextResponse.json({ message: "Unable to generate Òwe audio" }, { status: 502 });
     }
     const audio = await upstream.arrayBuffer();
-    const eventId = randomUUID();
-    const timestamp = Date.now();
-    const signature = createHmac("sha256", secret)
-      .update(bearerToken + "\n" + eventId + "\n" + timestamp + "\nowe-playback")
-      .digest("hex");
+    // Òwe listening is independent of the Points v1 feature flag.
+    // Only mint award evidence when scoring is enabled and properly signed.
+    const signingReady = process.env.ZABBOT_POINTS_V1_ENFORCE === "true" &&
+      typeof secret === "string" && secret.length >= 32;
+    const eventId = signingReady ? randomUUID() : null;
+    const timestamp = signingReady ? Date.now() : null;
+    const signature = signingReady && eventId && timestamp
+      ? createHmac("sha256", secret)
+        .update(bearerToken + "\n" + eventId + "\n" + timestamp + "\nowe-playback")
+        .digest("hex") : null;
     return new Response(audio, {
       headers: {
         "Content-Type": "audio/wav",
         "Cache-Control": "no-store",
-        "x-zabbot-owe-playback-receipt": [eventId, timestamp, signature].join("."),
+        ...(signature ? { "x-zabbot-owe-playback-receipt": [eventId, timestamp, signature].join(".") } : {}),
       },
     });
   } catch (error) {
