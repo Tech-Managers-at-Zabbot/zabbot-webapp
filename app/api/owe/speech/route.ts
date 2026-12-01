@@ -18,6 +18,30 @@ export async function POST(request: NextRequest): Promise<Response> {
   if (!bearerToken) {
     return NextResponse.json({ message: "Login required" }, { status: 401 });
   }
+  // Authorize premium use on the trusted backend BEFORE any paid Spitch TTS
+  // request. Browser navigation or a login cookie is not entitlement evidence.
+  const backendBase = process.env.ZABBOT_API_INTERNAL_URL || process.env.NEXT_PUBLIC_API_URL;
+  if (!backendBase) {
+    return NextResponse.json({ message: "Entitlement verification unavailable" }, { status: 503 });
+  }
+  try {
+    const check = await fetch(`${backendBase.replace(/\\/$/, "")}/lessons/leaderboard/owe-speech-access`, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${bearerToken}` },
+      cache: "no-store",
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!check.ok) {
+      const status = check.status === 401 ? 401 : check.status === 403 ? 403 : 503;
+      return NextResponse.json(
+        { message: status === 403 ? "Subscription required" : "Unable to verify Òwe access" },
+        { status },
+      );
+    }
+  } catch (error) {
+    console.error("Òwe premium access check unavailable", error);
+    return NextResponse.json({ message: "Unable to verify Òwe access" }, { status: 503 });
+  }
   const body = await request.json().catch(() => null);
   const text = typeof body?.text === "string" ? body.text.trim() : "";
   const allowed: OweVoice[] = ["sade", "femi", "funmi", "segun"];
