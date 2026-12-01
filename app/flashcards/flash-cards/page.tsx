@@ -474,6 +474,13 @@ const Flashcards = () => {
   };
 
   const handleRestart = () => {
+    // A restarted deck must be a new study session, with no inherited
+    // both-sides-viewed proofs from the previous pass.
+    pointsSession.current = null;
+    startingPointsSession.current = null;
+    studyTickets.current.clear();
+    bothSidesViewed.current.clear();
+    revealedPointsCards.current.clear();
     setNextCardLoading(true);
     setTimeout(() => {
       setCurrentIndex(0);
