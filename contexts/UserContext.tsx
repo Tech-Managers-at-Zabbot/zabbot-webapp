@@ -54,6 +54,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
   const completeGoal = (
     onSuccess?: () => void,
     onError?: (error: unknown) => void,
+    playbackTicket?: string,
   ) => {
     if (!userDetails?.id || !goalId) {
       onError?.(new Error("Daily goal is not ready to complete"));
@@ -61,7 +62,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
     }
 
     completeUserDailyGoal(
-      { userId: userDetails.id, goalId },
+      { userId: userDetails.id, goalId, playbackTicket },
       {
         onSuccess: () => {
           onSuccess?.();
