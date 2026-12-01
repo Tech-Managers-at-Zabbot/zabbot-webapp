@@ -213,6 +213,7 @@ const InLessonRecordWithPara = ({
               pitchFeedback: feedbackRes.data.pitchFeedback,
               scoringDiagnostics: feedbackRes.data.scoringDiagnostics,
               pointsAwardStatus: feedbackRes.data.pointsAwardStatus,
+              pointsAwardReference: feedbackRes.data.pointsAwardReference,
             });
           } else {
             console.error("Feedback request failed");
@@ -325,7 +326,7 @@ const InLessonRecordWithPara = ({
                   </div>
                 )} */}
 
-                {processedData.pointsAwardStatus && <ParaPointsStatus status={processedData.pointsAwardStatus} />}
+                {processedData.pointsAwardStatus && <ParaPointsStatus key={processedData.pointsAwardReference ?? 'current-attempt'} status={processedData.pointsAwardStatus} />}
                 {processedData.pitchFeedback && <ParaPitchGraph feedback={processedData.pitchFeedback} />}
                 {processedData.scoringDiagnostics && <ParaScoringDiagnosticsPanel diagnostics={processedData.scoringDiagnostics} />}
                 {!processedData.pitchFeedback && processedData.plot && (
