@@ -52,10 +52,6 @@ const ChatWithOre = () => {
     return shuffled.slice(0, 4);
   };
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   // State to store the current random proverbs
   const [randomProverbs, setRandomProverbs] = useState(getRandomProverbs());
 
