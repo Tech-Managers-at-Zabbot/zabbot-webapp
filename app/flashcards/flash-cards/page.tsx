@@ -282,7 +282,7 @@ const Flashcards = () => {
   const getPointsSession = async (): Promise<string | null> => {
     if (pointsSession.current) return pointsSession.current;
     if (startingPointsSession.current) return startingPointsSession.current;
-    startingPointsSession.current = axiosInstance.post("/lessons/flashcard/points-sessions")
+    startingPointsSession.current = axiosInstance.post("/lessons/flashcards/points-sessions")
       .then(response => {
         const id: unknown = response.data?.data?.sessionId;
         if (typeof id !== "string") throw new Error("Missing flashcard study session");
@@ -302,7 +302,7 @@ const Flashcards = () => {
     const sessionId = await getPointsSession();
     if (!sessionId) return;
     try {
-      await axiosInstance.post(`/lessons/flashcard/points-sessions/${sessionId}/reveal`, { flashcardId });
+      await axiosInstance.post(`/lessons/flashcards/points-sessions/${sessionId}/reveal`, { flashcardId });
       revealedPointsCards.current.add(flashcardId);
     } catch (error) {
       // A failed score event should not interrupt normal study.
