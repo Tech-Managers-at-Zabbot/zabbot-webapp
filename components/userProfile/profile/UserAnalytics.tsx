@@ -1,20 +1,15 @@
 import React from "react";
 import { FaThermometerHalf } from "react-icons/fa";
-import { useUser } from "@/contexts/UserContext";
 import { useGetSingleUserData } from "@/services/generalApi/users/mutation";
 
-const getBadgesEarnedFromStreak = (longestStreak: number) => {
-  if (longestStreak >= 30) return 4;
-  if (longestStreak >= 14) return 3;
-  if (longestStreak >= 7) return 2;
-  if (longestStreak >= 1) return 1;
-  return 0;
-};
-
 const UserAnalytics = () => {
-  const { userDetails } = useUser();
   const { data: singleUserData } = useGetSingleUserData();
-  const badgesEarned = getBadgesEarnedFromStreak(userDetails?.longestStreak);
+  const latestUser = singleUserData?.data;
+  const currentStreak = Math.max(0, Number(latestUser?.currentStreak) || 0);
+  const longestStreak = Math.max(0, Number(latestUser?.longestStreak) || 0);
+  const badgesEarned =
+    (latestUser?.firstVerifiedActivityAt ? 1 : 0) +
+    [7, 14, 30].filter(threshold => longestStreak >= threshold).length;
 
   const { completedLessonsCount = 0, totalLessonsCount = 0 } = singleUserData?.data || {};
 
@@ -26,8 +21,7 @@ const UserAnalytics = () => {
   const analyticsDataArray = [
     {
       title: "Current Streak",
-      data: `${userDetails?.longestStreak} ${userDetails?.longestStreak === 1 ? "Day" : "Days"
-        }`,
+      data: `${currentStreak} ${currentStreak === 1 ? "Day" : "Days"}`,
       percentage: "40",
       increase: true,
     },
