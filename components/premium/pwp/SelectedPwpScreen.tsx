@@ -6,6 +6,7 @@ import { usePronunciationFeedback } from '@/services/generalApi/pronounciations/
 import ScoreBar from '@/components/general/Scorebar';
 import ParaPitchGraph, { type ParaPitchFeedback } from '@/components/general/ParaPitchGraph';
 import ParaScoringDiagnosticsPanel, { type ParaScoringDiagnostics } from '@/components/general/ParaScoringDiagnosticsPanel';
+import ParaPointsStatus from '@/components/general/ParaPointsStatus';
 import { convertRecordingToWav } from '@/lib/audio/convertRecordingToWav';
 import { formatYorubaDisplayWord, formatTonePattern } from '@/lib/para/formatTone';
 import { selectParaReferenceVoice } from '@/lib/para/referenceEligibility';
@@ -22,6 +23,7 @@ type ProcessedData = {
     textSimilarity: number;
     pitchFeedback?: ParaPitchFeedback | null;
     scoringDiagnostics?: ParaScoringDiagnostics | null;
+    pointsAwardStatus?: 'processed' | 'pending' | 'unavailable' | 'disabled';
 };
 
 type ReferenceVoice = 'maleVoice' | 'femaleVoice';
@@ -150,6 +152,7 @@ const PwpTipScreen: React.FC<{ data: PronunciationProps }> = ({ data }) => {
                             textSimilarity: feedbackRes.data?.textSimilarity,
                             pitchFeedback: feedbackRes.data?.pitchFeedback,
                             scoringDiagnostics: feedbackRes.data?.scoringDiagnostics,
+                            pointsAwardStatus: feedbackRes.data?.pointsAwardStatus,
                         });
 
                         setIsProcessingRecord(false);
@@ -245,6 +248,7 @@ const PwpTipScreen: React.FC<{ data: PronunciationProps }> = ({ data }) => {
                             </div>
                         )}
 
+                        {processedData.pointsAwardStatus && <ParaPointsStatus status={processedData.pointsAwardStatus} />}
                         {processedData.pitchFeedback && <ParaPitchGraph feedback={processedData.pitchFeedback} />}
                         {processedData.scoringDiagnostics && <ParaScoringDiagnosticsPanel diagnostics={processedData.scoringDiagnostics} />}
                         {!processedData.pitchFeedback && processedData.plot && (
