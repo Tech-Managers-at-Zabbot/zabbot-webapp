@@ -4,7 +4,6 @@ import { FiSearch } from 'react-icons/fi';
 import Head from "next/head";
 import Image from 'next/image';
 import { defaultDiacriticText } from './constants'
-import { useLogUserStreak } from '@/services/generalApi/users/mutation';
 
 const ListenWithOwe = () => {
     const [searchTerm, setSearchTerm] = useState('');
@@ -15,7 +14,6 @@ const ListenWithOwe = () => {
     const [inputText, setInputText] = useState("");
     const [diacriticText, setDiaCriticText] = useState(defaultDiacriticText);
 
-    const { mutate: logUserStreak } = useLogUserStreak();
     const [selectedVoice, setSelectedVoice] = useState("sade");
 
     const [audioUrl, setAudioUrl] = useState<string | null>(null);
@@ -27,12 +25,7 @@ const ListenWithOwe = () => {
         setItems(customDiacriticText ? JSON.parse(customDiacriticText) : []);
     }, [diacriticText]);
 
-    useEffect(() => {
-        logUserStreak();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
-
-    useEffect(() => {
+useEffect(() => {
         if (selectedItem) {
             setInputText(selectedItem);
         }
