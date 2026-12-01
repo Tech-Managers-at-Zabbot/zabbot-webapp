@@ -8,11 +8,11 @@ const ProverbsComponent = () => {
 
   return (
     <section
-      className="relative aspect-[1.55] w-full overflow-hidden rounded-lg bg-[url('/userDashboard/proverbs-history-card.png')] bg-cover bg-center shadow-lg [container-type:inline-size] md:rounded-xl"
+      className="relative h-full min-h-[270px] w-full overflow-hidden rounded-lg bg-[url('/userDashboard/proverbs-history-card.png')] bg-[length:100%_100%] bg-center bg-no-repeat shadow-lg [container-type:inline-size] md:rounded-xl"
       style={{ fontFamily: "Lexend" }}
     >
-      {/* The artwork and its chalkboard keep one aspect ratio, so the text
-          is anchored to the same percent-based region at every tile width. */}
+      {/* Keep the background chalkboard and its proportional text aligned
+          while matching the height of the neighboring promotional tiles. */}
       <div className="absolute left-[9%] top-[19%] z-10 flex h-[69%] w-[56%] flex-col items-center justify-center gap-[2cqw] text-center">
         <div className="w-full font-bold leading-[1.15] text-white text-[clamp(0.7rem,5cqw,1.55rem)]">
           <h3>{getPageText("proverbs")},</h3>
