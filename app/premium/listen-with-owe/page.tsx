@@ -4,6 +4,7 @@ import { FiSearch } from 'react-icons/fi';
 import Head from "next/head";
 import Image from 'next/image';
 import { defaultDiacriticText } from './constants'
+import axiosInstance from '@/services/axiosInstance';
 
 const ListenWithOwe = () => {
     const [searchTerm, setSearchTerm] = useState('');
@@ -77,49 +78,52 @@ useEffect(() => {
         setLoading(true);
         setAudioUrl(null);
         try {
-            const res = await fetch("/api/speech", {
+            // Scoped to Òwe. Shared speech and other app TTS cannot earn Òwe points.
+            const res = await fetch("/api/owe/speech", {
                 method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
+                headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     text: useMarkedText && diacriticText ? diacriticText : inputText,
                     voice: selectedVoice,
                 }),
             });
-
             if (!res.ok) {
-                const errorText = await res.text();
-                console.error("Speech API error:", errorText);
+                console.error("Òwe SPEAK generation failed", res.status);
                 return;
             }
-
+            const receipt = res.headers.get("x-zabbot-owe-playback-receipt");
             const audioBlob = await res.blob();
             const url = URL.createObjectURL(audioBlob);
             setAudioUrl(url);
-
             const audio = new Audio(url);
-
-            audio.onplaying = () => {
-                setSpeaking(true);
-            };
-
-            // Listen for when audio finishes
+            audio.onplaying = () => setSpeaking(true);
             audio.onended = () => {
                 setSpeaking(false);
+                URL.revokeObjectURL(url);
+                // Award only after actual browser playback completed.
+                // The backend checks the signed, time-limited and unique
+                // server-issued receipt. Never send a claimed click count.
+                if (receipt) {
+                    const [eventId, timestamp, signature] = receipt.split(".");
+                    if (eventId && timestamp && signature) {
+                        void axiosInstance.post(
+                            "/lessons/leaderboard/owe-speech-attestation",
+                            { eventId, timestamp: Number(timestamp) },
+                            { headers: { "x-zabbot-owe-attestation": signature } },
+                        ).catch(error =>
+                            console.error("Òwe completed listening could not be credited", error));
+                    }
+                }
             };
-
-            // Optional: handle loading errors
-            audio.onerror = (err) => {
-                console.error('Audio playback error:', err);
+            audio.onerror = error => {
+                console.error("Òwe audio playback failed", error);
                 setSpeaking(false);
+                URL.revokeObjectURL(url);
             };
-
-            audio.play();
-
-            setSpeaking(false);
+            await audio.play();
         } catch (error) {
-            console.error("Speak error:", error);
+            console.error("Òwe SPEAK failed", error);
+            setSpeaking(false);
         } finally {
             setLoading(false);
         }
