@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createHmac, randomUUID } from "node:crypto";
 
 type Voice = "sade" | "femi" | "funmi" | "segun";
 
@@ -58,6 +59,42 @@ export async function POST(req: NextRequest): Promise<Response> {
     }
 
     const audioBuffer = await spitchRes.arrayBuffer();
+
+    // Only a completed upstream TTS generation can become a points event.
+    // The signing secret stays exclusively on the Next and backend servers.
+    // Failure to record a points event MUST NOT prevent returning valid audio.
+    if (process.env.ZABBOT_POINTS_V1_ENFORCE === "true") {
+      const secret = process.env.ZABBOT_POINTS_OWE_ATTESTATION_SECRET;
+      const apiRoot = process.env.ZABBOT_API_INTERNAL_URL || process.env.NEXT_PUBLIC_API_URL;
+      const token = req.cookies.get("access_token")?.value;
+      if (secret && apiRoot && token) {
+        const eventId = randomUUID();
+        const timestamp = Date.now();
+        const signature = createHmac("sha256", secret)
+          .update(token + "\\n" + eventId + "\\n" + timestamp).digest("hex");
+        try {
+          const verified = await fetch(
+            apiRoot.replace(/\\/$/, "") + "/lessons/leaderboard/owe-speech-attestation",
+            {
+              method: "POST",
+              headers: {
+                "Authorization": "Bearer " + token,
+                "Content-Type": "application/json",
+                "x-zabbot-owe-attestation": signature,
+              },
+              body: JSON.stringify({ eventId, timestamp }),
+              signal: AbortSignal.timeout(5000),
+              cache: "no-store",
+            },
+          );
+          if (!verified.ok) {
+            console.error("Òwe points attestation was not accepted", verified.status);
+          }
+        } catch (error) {
+          console.error("Òwe points attestation unavailable", error);
+        }
+      }
+    }
 
     return new Response(audioBuffer, {
       headers: {
