@@ -5,7 +5,8 @@ import React, { ReactElement, useEffect, useState } from "react";
 import Head from "next/head";
 import { GoPerson } from "react-icons/go";
 import { IoMdNotificationsOutline, IoMdClose } from "react-icons/io";
-import { LuWallet } from "react-icons/lu";
+import { LuWallet, LuTrophy } from "react-icons/lu";
+import MyPointsCard from "@/components/dashboard/MyPointsCard";
 import { MdOutlinePublishedWithChanges } from "react-icons/md";
 import { SlBell } from "react-icons/sl";
 import { useSearchParams } from "next/navigation";
@@ -153,7 +154,10 @@ const UserSettings = () => {
       title: "Achievements",
       icon: <IoMdNotificationsOutline size={20} />,
       keyword: "achievements",
-    }
+    },
+    ...(process.env.NEXT_PUBLIC_ZABBOT_MY_POINTS_V1_ENABLED === "true"
+      ? [{ title: "My Points", icon: <LuTrophy size={20} />, keyword: "my-points" }]
+      : []),
   ];
 
   const hideButton = currentPlan !== "lifetime";
@@ -388,6 +392,14 @@ const UserSettings = () => {
               </div>
             </section>
           )}
+
+          {/* MY POINTS SECTION — profile tab immediately after Achievements */}
+          {menuKeyword === "my-points" &&
+            process.env.NEXT_PUBLIC_ZABBOT_MY_POINTS_V1_ENABLED === "true" && (
+              <section className="w-full max-w-4xl" aria-label="My Learning Points">
+                <MyPointsCard />
+              </section>
+            )}
         </section>
       </div>
 
