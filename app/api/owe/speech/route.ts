@@ -64,7 +64,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     const eventId = signingReady ? randomUUID() : null;
     const timestamp = signingReady ? Date.now() : null;
     const signature = signingReady && eventId && timestamp
-      ? createHmac("sha256", secret)
+      ? createHmac("sha256", secret!)
         .update(bearerToken + "\n" + eventId + "\n" + timestamp + "\nowe-playback")
         .digest("hex") : null;
     return new Response(audio, {
