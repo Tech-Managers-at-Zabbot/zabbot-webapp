@@ -16,7 +16,6 @@ import { useTheme } from "@/contexts/ThemeProvider";
 import { usePageLanguage } from "@/contexts/LanguageContext";
 import InAppButton from "../InAppButton";
 import { useUpdateUserLeaderboard } from "@/services/generalApi/leaderboard/tanstack";
-import { useLogUserStreak } from "@/services/generalApi/users/mutation";
 
 const WordForTheDay = () => {
   const [fill, setFill] = useState("white");
@@ -26,7 +25,6 @@ const WordForTheDay = () => {
   const { theme } = useTheme();
   const [showDailyGoalCard, setShowDailyGoalCard] = useState(false);
 
-  const { mutate: logUserStreak } = useLogUserStreak();
 
   const { mutate: updateLeaderboard, isPending: updateUserLeaderBoardLoading } =
     useUpdateUserLeaderboard();
@@ -101,7 +99,6 @@ const WordForTheDay = () => {
     );
     const audio = new Audio(dailyWordData?.audioUrls[randomIndex]);
 
-    logUserStreak();
 
     audio.addEventListener("canplaythrough", async () => {
       setIsPlaying(true);
