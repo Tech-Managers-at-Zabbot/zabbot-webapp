@@ -326,6 +326,13 @@ const Flashcards = () => {
       getPointsSession(), prepareCardStudy(flashcardId),
     ]);
     if (!sessionId || !studyTicket) return;
+    // Even a very quick legitimate learner may press Next before the
+    // backend's minimum study interval. Defer only the award call.
+    const issuedAt = Number(studyTicket.split(".")[0]);
+    if (Number.isFinite(issuedAt)) {
+      const wait = 600 - (Date.now() - issuedAt);
+      if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));
+    }
     try {
       // A fast but legitimate card transition may arrive inside the backend's
       // brief anti-spam interval; retry that event rather than silently losing
