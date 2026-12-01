@@ -25,7 +25,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     return NextResponse.json({ message: "Entitlement verification unavailable" }, { status: 503 });
   }
   try {
-    const check = await fetch(`${backendBase.replace(/\\/$/, "")}/lessons/leaderboard/owe-speech-access`, {
+    const check = await fetch(`${backendBase.replace(/\/$/, "")}/lessons/leaderboard/owe-speech-access`, {
       method: "GET",
       headers: { Authorization: `Bearer ${bearerToken}` },
       cache: "no-store",
