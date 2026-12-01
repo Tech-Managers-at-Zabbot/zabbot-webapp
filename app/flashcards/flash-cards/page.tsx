@@ -5,7 +5,8 @@ import React from "react";
 import { CustomSpinner } from "@/components/CustomSpinner";
 import InAppButton from "@/components/InAppButton";
 import Head from "next/head";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import axiosInstance from "@/services/axiosInstance";
 import { FaArrowRightLong } from "react-icons/fa6";
 import { RxCornerTopLeft } from "react-icons/rx";
 import { RxCornerTopRight } from "react-icons/rx";
@@ -273,6 +274,41 @@ const DetailsCard: React.FC<DetailsCardProps> = ({
 
 const Flashcards = () => {
   const [nextCardLoading, setNextCardLoading] = useState(false);
+  const pointsSession = useRef<string | null>(null);
+  const startingPointsSession = useRef<Promise<string | null> | null>(null);
+  const revealedPointsCards = useRef<Set<string>>(new Set());
+  const pointsEnabled = process.env.NEXT_PUBLIC_ZABBOT_MY_POINTS_V1_ENABLED === "true";
+
+  const getPointsSession = async (): Promise<string | null> => {
+    if (pointsSession.current) return pointsSession.current;
+    if (startingPointsSession.current) return startingPointsSession.current;
+    startingPointsSession.current = axiosInstance.post("/lessons/flashcards/points-sessions")
+      .then(response => {
+        const id: unknown = response.data?.data?.sessionId;
+        if (typeof id !== "string") throw new Error("Missing flashcard study session");
+        pointsSession.current = id;
+        return id;
+      })
+      .catch(error => {
+        console.error("Flashcard study credit unavailable", error);
+        return null;
+      })
+      .finally(() => { startingPointsSession.current = null; });
+    return startingPointsSession.current;
+  };
+
+  const recordStudiedCard = async (flashcardId: string | undefined) => {
+    if (!pointsEnabled || !flashcardId || revealedPointsCards.current.has(flashcardId)) return;
+    const sessionId = await getPointsSession();
+    if (!sessionId) return;
+    try {
+      await axiosInstance.post(`/lessons/flashcards/points-sessions/${sessionId}/reveal`, { flashcardId });
+      revealedPointsCards.current.add(flashcardId);
+    } catch (error) {
+      // A failed score event should not interrupt normal study.
+      console.error("Unable to verify flashcard study for points", error);
+    }
+  };
   const [currentIndex, setCurrentIndex] = useState(0);
   const [stage, setStage] = useState<"preview" | "details">("preview");
   const [isFlipped, setIsFlipped] = useState(false);
@@ -369,6 +405,8 @@ const Flashcards = () => {
   const handleCardTap = () => {
     if (stage === "preview") {
       setStage("details");
+      // Count only opening a real card's details, never a page visit.
+      void recordStudiedCard(card?.id);
     } else {
       setIsFlipped((prev) => !prev);
     }

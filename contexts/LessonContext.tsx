@@ -503,7 +503,7 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
         setCurrentLessonScore((prev) => prev + scoreEarned);
         setTotalScore((prev) => prev + scoreEarned);
 
-        updateLeaderboard({
+        if (process.env.NEXT_PUBLIC_ZABBOT_MY_POINTS_V1_ENABLED !== "true") updateLeaderboard({
           formData: {
             scoreToAdd: scoreEarned,
             quizCompleted: true,
@@ -512,7 +512,7 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
         });
 
       } else if (!isCorrect && attemptNumber >= 3) {
-        updateLeaderboard({
+        if (process.env.NEXT_PUBLIC_ZABBOT_MY_POINTS_V1_ENABLED !== "true") updateLeaderboard({
           formData: {
             scoreToAdd: 0,
             quizCompleted: true,

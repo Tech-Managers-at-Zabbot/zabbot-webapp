@@ -62,12 +62,17 @@ const WordForTheDay = () => {
       completeGoal(
         () => {
           setShowCongrats(true);
-          updateLeaderboard({
-            formData: {
-              scoreToAdd: 10,
-              dailyWordsListened: 1,
-            },
-          });
+          // Backend credits the verified completed audio goal under Points v1.
+          // Do not also submit a browser-controlled score, which would duplicate
+          // awards and is rejected by the secured scoring endpoint.
+          if (process.env.NEXT_PUBLIC_ZABBOT_MY_POINTS_V1_ENABLED !== "true") {
+            updateLeaderboard({
+              formData: {
+                scoreToAdd: 10,
+                dailyWordsListened: 1,
+              },
+            });
+          }
         },
         (error: any) => {
           console.error("Failed to complete goal:", error);

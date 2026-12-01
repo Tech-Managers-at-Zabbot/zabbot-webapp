@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import React, 
 { 
-  // useEffect, 
+  useEffect,
   useState 
 } from "react";
 import InAppButton from "../InAppButton";
@@ -12,6 +12,7 @@ import { FaKeyboard } from "react-icons/fa6";
 import { IoIosSend } from "react-icons/io";
 import { removeYorubaDiacritics } from "@/utilities/utilities";
 import { useAlert } from "next-alert";
+import axiosInstance from "@/services/axiosInstance";
 
 enum QuizType {
   MULTIPLE_CHOICE = "MULTIPLE_CHOICE",
@@ -53,12 +54,77 @@ const QuizRenderer: React.FC<QuizRendererProps> = ({
   const [hasSubmitted, setHasSubmitted] = useState<boolean>(false);
   const [attemptCount, setAttemptCount] = useState<number>(0);
   const [maxAttempts] = useState<number>(3);
+  const [submittingAnswer, setSubmittingAnswer] = useState(false);
+  const [checkingAttempts, setCheckingAttempts] = useState(false);
+  const [revealedAnswer, setRevealedAnswer] = useState<string | null>(null);
+  const useServerGrading = process.env.NEXT_PUBLIC_ZABBOT_MY_POINTS_V1_ENABLED === "true";
 
   const { addAlert } = useAlert();
-  
+
+  useEffect(() => {
+    if (!useServerGrading || !quiz?.id) return;
+    let active = true;
+    setCheckingAttempts(true);
+    axiosInstance.get(`/lessons/quizzes/${quiz.id}/attempt-status`)
+      .then(response => {
+        if (!active) return;
+        const status = response.data?.data as {
+          attemptNumber: number;
+          isCorrect: boolean;
+          completed: boolean;
+          revealedAnswer: string | null;
+        };
+        setAttemptCount(status.attemptNumber);
+        setIsCorrect(status.isCorrect);
+        setHasSubmitted(status.completed);
+        setRevealedAnswer(status.revealedAnswer);
+      })
+      .catch(error => {
+        console.error("Unable to load previous quiz attempts", error);
+      })
+      .finally(() => {
+        if (active) setCheckingAttempts(false);
+      });
+    return () => { active = false; };
+  }, [quiz?.id, useServerGrading]);
+
   if (!quiz) return null;
 
-  const handleOptionSelect = (option: string) => {
+  // The backend independently grades each attempt and determines any points.
+  const submitServerAnswer = async (answer: string) => {
+    if (submittingAnswer || checkingAttempts || hasSubmitted) return;
+    setSubmittingAnswer(true);
+    try {
+      const result = await axiosInstance.post(
+        `/lessons/quizzes/${quiz.id}/submit-answer`, { answer },
+      );
+      const graded = result.data.data as {
+        isCorrect: boolean; attemptNumber: number;
+        pointsAwarded: number; completed: boolean;
+        revealedAnswer: string | null;
+      };
+      setAttemptCount(graded.attemptNumber);
+      setIsCorrect(graded.isCorrect);
+      setShowResult(true);
+      setHasSubmitted(graded.completed);
+      setRevealedAnswer(graded.revealedAnswer);
+      if (graded.completed && onQuizSubmit) {
+        onQuizSubmit(quiz.id, answer, graded.isCorrect,
+          graded.attemptNumber, graded.pointsAwarded);
+      }
+    } catch {
+      addAlert("Error", "Unable to grade your answer. Please try again.", "error");
+    } finally {
+      setSubmittingAnswer(false);
+    }
+  };
+
+  const handleOptionSelect = async (option: string) => {
+    if (useServerGrading) {
+      setSelectedAnswer(option);
+      await submitServerAnswer(option);
+      return;
+    }
     if (attemptCount >= maxAttempts) {
       return addAlert(
         "Error",
@@ -109,7 +175,13 @@ const QuizRenderer: React.FC<QuizRendererProps> = ({
     }
   };
 
-  const handleSubmitAnswer = () => {
+  const handleSubmitAnswer = async () => {
+    if (useServerGrading) {
+      const answer = quiz.quizType === QuizType.MULTIPLE_CHOICE
+        ? selectedAnswer : fillInAnswer.trim();
+      await submitServerAnswer(answer);
+      return;
+    }
     if (attemptCount >= maxAttempts) {
       return addAlert(
         "Error",
@@ -171,12 +243,13 @@ const QuizRenderer: React.FC<QuizRendererProps> = ({
       setIsCorrect(false);
       setHasSubmitted(false);
       setAttemptCount(0);
+      setRevealedAnswer(null);
       onNext();
     }
   };
 
   const canSubmit = () => {
-    if (isCorrect) return false;
+    if (isCorrect || submittingAnswer || (useServerGrading && (checkingAttempts || hasSubmitted))) return false;
     if (quiz.quizType === QuizType.MULTIPLE_CHOICE) {
       return selectedAnswer !== "";
     } else if (quiz.quizType === QuizType.FILL_IN_BLANK) {
@@ -194,7 +267,7 @@ const QuizRenderer: React.FC<QuizRendererProps> = ({
         <button
           key={index}
           onClick={() => handleOptionSelect(option)}
-          disabled={hasSubmitted && isCorrect}
+          disabled={submittingAnswer || (useServerGrading && checkingAttempts) || (useServerGrading ? hasSubmitted : (hasSubmitted && isCorrect))}
           className={`
             w-full p-3 md:p-4 text-center rounded-[28px] border-2 transition-all duration-200
             ${
@@ -234,7 +307,7 @@ const QuizRenderer: React.FC<QuizRendererProps> = ({
         type="text"
         value={fillInAnswer}
         onChange={handleFillInChange}
-        disabled={hasSubmitted && isCorrect}
+        disabled={submittingAnswer || (useServerGrading && checkingAttempts) || (useServerGrading ? hasSubmitted : (hasSubmitted && isCorrect))}
         placeholder="Type here to fill in the blank...."
         className={`
           w-full p-3 md:p-4 rounded-lg border-2 text-[#98A2B3] text-sm md:text-lg font-medium
@@ -256,7 +329,7 @@ const QuizRenderer: React.FC<QuizRendererProps> = ({
               : "bg-gray-400 cursor-not-allowed"
           }`}
           onClick={handleSubmitAnswer}
-          disabled={!canSubmit()}
+          disabled={!canSubmit() || submittingAnswer || (useServerGrading && checkingAttempts)}
         >
           <IoIosSend size={24} color="#EBEBEB" />
         </button>
@@ -301,7 +374,7 @@ const QuizRenderer: React.FC<QuizRendererProps> = ({
         {attemptCount >= maxAttempts && !isCorrect && (
           <p className="text-sm text-red-600 mt-2 font-medium">
             No attempts remaining. Correct answer:{" "}
-            {quiz.correctAnswer || quiz.correctOption}
+            {revealedAnswer || quiz.correctAnswer || quiz.correctOption || "Review the lesson to try again."}
           </p>
         )}
       </div>
