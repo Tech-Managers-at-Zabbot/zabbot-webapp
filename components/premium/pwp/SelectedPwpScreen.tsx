@@ -24,6 +24,7 @@ type ProcessedData = {
     pitchFeedback?: ParaPitchFeedback | null;
     scoringDiagnostics?: ParaScoringDiagnostics | null;
     pointsAwardStatus?: 'processed' | 'pending' | 'unavailable' | 'disabled';
+    pointsAwardReference?: string;
 };
 
 type ReferenceVoice = 'maleVoice' | 'femaleVoice';
@@ -153,6 +154,7 @@ const PwpTipScreen: React.FC<{ data: PronunciationProps }> = ({ data }) => {
                             pitchFeedback: feedbackRes.data?.pitchFeedback,
                             scoringDiagnostics: feedbackRes.data?.scoringDiagnostics,
                             pointsAwardStatus: feedbackRes.data?.pointsAwardStatus,
+                            pointsAwardReference: feedbackRes.data?.pointsAwardReference,
                         });
 
                         setIsProcessingRecord(false);
@@ -248,7 +250,7 @@ const PwpTipScreen: React.FC<{ data: PronunciationProps }> = ({ data }) => {
                             </div>
                         )}
 
-                        {processedData.pointsAwardStatus && <ParaPointsStatus status={processedData.pointsAwardStatus} />}
+                        {processedData.pointsAwardStatus && <ParaPointsStatus key={processedData.pointsAwardReference ?? 'current-attempt'} status={processedData.pointsAwardStatus} />}
                         {processedData.pitchFeedback && <ParaPitchGraph feedback={processedData.pitchFeedback} />}
                         {processedData.scoringDiagnostics && <ParaScoringDiagnosticsPanel diagnostics={processedData.scoringDiagnostics} />}
                         {!processedData.pitchFeedback && processedData.plot && (
