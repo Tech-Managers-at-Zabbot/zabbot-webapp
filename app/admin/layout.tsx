@@ -1,6 +1,6 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
-import AdminNavBar from "@/components/dashboard/AdminDashboardNav";
+import UserDashboardNav from "@/components/dashboard/UserDashboardNav";
 import GetInTouch from "@/components/dashboard/GetInTouch";
 import UserDashboardFooter from "@/components/dashboard/UserDashboardFooter";
 import { Providers } from "@/components/Providers";
@@ -29,7 +29,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       <Providers>
         <div className="flex flex-col min-h-screen">
           <div className="flex-1 min-h-screen">
-            <AdminNavBar showLogo={true} />
+            <UserDashboardNav showLogo={true} />
             <main style={{ flex: 1 }} className="relative">
               <div className="relative">
                 <section
