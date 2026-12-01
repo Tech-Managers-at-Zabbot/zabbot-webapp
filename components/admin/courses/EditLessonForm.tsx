@@ -194,6 +194,25 @@ export const EditLessonForm: React.FC<EditLessonFormProps> = ({
                 </span>
               </label>
             </div>
+            {(imagePreview || lesson?.lessonImg) && (
+              <section aria-label="Steps introduction image preview" className="rounded-xl border border-gray-200 bg-[#fef7d0] p-4">
+                <p className="mb-1 text-sm font-semibold text-gray-800">
+                  Steps introduction — full image preview
+                </p>
+                <p className="mb-3 text-xs text-gray-600">
+                  Shows the complete photo as learners see it. The compact thumbnail above may crop to fit.
+                </p>
+                <div className="mx-auto w-full max-w-[500px]">
+                  <div className="relative overflow-hidden rounded-xl">
+                    <img
+                      src={imagePreview || lesson.lessonImg}
+                      alt="Full photograph on the Steps introduction page"
+                      className="block w-full h-auto max-h-[min(65vh,440px)] object-contain"
+                    />
+                  </div>
+                </div>
+              </section>
+            )}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
