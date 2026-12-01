@@ -405,14 +405,17 @@ const Flashcards = () => {
   const handleCardTap = () => {
     if (stage === "preview") {
       setStage("details");
-      // Count only opening a real card's details, never a page visit.
-      void recordStudiedCard(card?.id);
     } else {
       setIsFlipped((prev) => !prev);
     }
   };
 
   const handleNextCard = () => {
+    // A studied card has been viewed on both sides, then advanced via Next.
+    // Merely opening the detail face or skipping without flipping earns nothing.
+    if (stage === "details" && isFlipped) {
+      void recordStudiedCard(card?.id);
+    }
     if (currentIndex + 1 === flashcardsData.length) {
       setShowConfetti(true);
       return setIsFinishModalOpen(true);
