@@ -99,7 +99,7 @@ useEffect(() => {
             audio.onplaying = () => setSpeaking(true);
             audio.onended = () => {
                 setSpeaking(false);
-                URL.revokeObjectURL(url);
+                // Keep generated audio URL valid for the existing Download button.
                 // Award only after actual browser playback completed.
                 // The backend checks the signed, time-limited and unique
                 // server-issued receipt. Never send a claimed click count.
@@ -118,6 +118,7 @@ useEffect(() => {
             audio.onerror = error => {
                 console.error("Òwe audio playback failed", error);
                 setSpeaking(false);
+                setAudioUrl(null);
                 URL.revokeObjectURL(url);
             };
             await audio.play();
