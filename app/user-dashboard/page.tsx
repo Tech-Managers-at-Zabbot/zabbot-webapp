@@ -10,7 +10,6 @@ import {
   WordForTheDay,
 } from "@/components/dashboard/UserGoals";
 import Leaderboard from "@/components/dashboard/LeaderBoard";
-import MyPointsCard from "@/components/dashboard/MyPointsCard";
 import FlashCard from "@/components/dashboard/FlashCard";
 import PopularCourses from "@/components/dashboard/PopularCourses";
 import ProgressSection from "@/components/dashboard/ProgressSection";
@@ -292,11 +291,6 @@ const Dashboard = () => {
               <div className="">
                 <FlashCard />
               </div>
-              {process.env.NEXT_PUBLIC_ZABBOT_MY_POINTS_V1_ENABLED === "true" && (
-                <div className="">
-                  <MyPointsCard />
-                </div>
-              )}
               <div className="">
                 <Leaderboard />
               </div>
