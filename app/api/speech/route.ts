@@ -71,10 +71,10 @@ export async function POST(req: NextRequest): Promise<Response> {
         const eventId = randomUUID();
         const timestamp = Date.now();
         const signature = createHmac("sha256", secret)
-          .update(token + "\\n" + eventId + "\\n" + timestamp).digest("hex");
+          .update(token + "\n" + eventId + "\n" + timestamp).digest("hex");
         try {
           const verified = await fetch(
-            apiRoot.replace(/\\/$/, "") + "/lessons/leaderboard/owe-speech-attestation",
+            apiRoot.replace(/\/$/, "") + "/lessons/leaderboard/owe-speech-attestation",
             {
               method: "POST",
               headers: {
