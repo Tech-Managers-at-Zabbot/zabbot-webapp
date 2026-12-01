@@ -303,8 +303,22 @@ const Flashcards = () => {
     const sessionId = await getPointsSession();
     if (!sessionId) return;
     try {
-      await axiosInstance.post(`/lessons/flashcards/points-sessions/${sessionId}/reveal`, { flashcardId });
-      revealedPointsCards.current.add(flashcardId);
+      // A fast but legitimate card transition may arrive inside the backend's
+      // brief anti-spam interval; retry that event rather than silently losing
+      // an otherwise completed card.
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const result = await axiosInstance.post(
+          `/lessons/flashcards/points-sessions/${sessionId}/reveal`,
+          { flashcardId },
+        );
+        if (result.data?.data?.accepted) {
+          revealedPointsCards.current.add(flashcardId);
+          return;
+        }
+        const retryAfterMs = Number(result.data?.data?.retryAfterMs || 0);
+        if (retryAfterMs <= 0) return;
+        await new Promise(resolve => setTimeout(resolve, Math.max(250, retryAfterMs + 100)));
+      }
     } catch (error) {
       // A failed score event should not interrupt normal study.
       console.error("Unable to verify flashcard study for points", error);
