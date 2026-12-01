@@ -278,6 +278,7 @@ const Flashcards = () => {
   const startingPointsSession = useRef<Promise<string | null> | null>(null);
   const revealedPointsCards = useRef<Set<string>>(new Set());
   const bothSidesViewed = useRef<Set<string>>(new Set());
+  const studyTickets = useRef<Map<string, Promise<string | null>>>(new Map());
   const pointsEnabled = process.env.NEXT_PUBLIC_ZABBOT_MY_POINTS_V1_ENABLED === "true";
 
   const getPointsSession = async (): Promise<string | null> => {
@@ -298,10 +299,33 @@ const Flashcards = () => {
     return startingPointsSession.current;
   };
 
+  const prepareCardStudy = (flashcardId: string | undefined): Promise<string | null> => {
+    if (!pointsEnabled || !flashcardId) return Promise.resolve(null);
+    const existing = studyTickets.current.get(flashcardId);
+    if (existing) return existing;
+    const ticketPromise = getPointsSession().then(async sessionId => {
+      if (!sessionId) return null;
+      const response = await axiosInstance.post(
+        `/lessons/flashcards/points-sessions/${sessionId}/study-start`,
+        { flashcardId },
+      );
+      return typeof response.data?.data?.ticket === "string"
+        ? response.data.data.ticket : null;
+    }).catch(error => {
+      console.error("Unable to start a verified flashcard study", error);
+      studyTickets.current.delete(flashcardId);
+      return null;
+    });
+    studyTickets.current.set(flashcardId, ticketPromise);
+    return ticketPromise;
+  };
+
   const recordStudiedCard = async (flashcardId: string | undefined) => {
     if (!pointsEnabled || !flashcardId || revealedPointsCards.current.has(flashcardId)) return;
-    const sessionId = await getPointsSession();
-    if (!sessionId) return;
+    const [sessionId, studyTicket] = await Promise.all([
+      getPointsSession(), prepareCardStudy(flashcardId),
+    ]);
+    if (!sessionId || !studyTicket) return;
     try {
       // A fast but legitimate card transition may arrive inside the backend's
       // brief anti-spam interval; retry that event rather than silently losing
@@ -309,7 +333,7 @@ const Flashcards = () => {
       for (let attempt = 0; attempt < 3; attempt++) {
         const result = await axiosInstance.post(
           `/lessons/flashcards/points-sessions/${sessionId}/reveal`,
-          { flashcardId },
+          { flashcardId, studyTicket },
         );
         if (result.data?.data?.accepted) {
           revealedPointsCards.current.add(flashcardId);
@@ -419,6 +443,7 @@ const Flashcards = () => {
 
   const handleCardTap = () => {
     if (stage === "preview") {
+      void prepareCardStudy(card?.id);
       setStage("details");
     } else {
       // A card counts as studied after both faces have been seen.
