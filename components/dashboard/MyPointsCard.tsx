@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import axiosInstance from "@/services/axiosInstance";
 
 type Activity = "word_of_the_day" | "flashcards" | "para" | "ore" | "owe" | "quiz";
@@ -12,6 +12,8 @@ type MyPointsData = {
   allTime: number;
   breakdown: { activity: Activity; points: number }[];
   history: Award[];
+  totalHistory: number;
+  nextOffset: number | null;
   historicalPointsNote: string | null;
 };
 const labels: { key: Activity; label: string; symbol: string }[] = [
@@ -24,16 +26,23 @@ const labels: { key: Activity; label: string; symbol: string }[] = [
 ];
 
 export default function MyPointsCard() {
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["my-points", "v1"],
-    queryFn: async (): Promise<MyPointsData> => {
-      const response = await axiosInstance.get("/lessons/leaderboard/my-points?limit=20");
-      return response.data.data;
-    },
-    staleTime: 60_000,
-    refetchInterval: 60_000,
-    retry: 1,
-  });
+  const { data, isLoading, isError, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } =
+    useInfiniteQuery({
+      queryKey: ["my-points", "v1"],
+      initialPageParam: 0,
+      queryFn: async ({ pageParam }): Promise<MyPointsData> => {
+        const response = await axiosInstance.get(
+          `/lessons/leaderboard/my-points?limit=20&offset=${pageParam}`
+        );
+        return response.data.data;
+      },
+      getNextPageParam: (lastPage) => lastPage.nextOffset ?? undefined,
+      staleTime: 60_000,
+      refetchInterval: 60_000,
+      retry: 1,
+    });
+  const summary = data?.pages[0];
+  const events = data?.pages.flatMap(page => page.history) ?? [];
 
   return (
     <section aria-label="My learning points" className="rounded-3xl border border-gray-200 bg-white p-5 shadow-md sm:p-6">
@@ -41,7 +50,7 @@ export default function MyPointsCard() {
         <div>
           <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-600">My Learning Points</h2>
           <p className="mt-2 text-3xl font-bold text-[#162B6E]" aria-live="polite">
-            {isLoading ? "…" : (data?.allTime ?? 0).toLocaleString()}
+            {isLoading ? "…" : (summary?.allTime ?? 0).toLocaleString()}
             <span className="ml-2 text-sm font-normal text-gray-600">pts</span>
           </p>
           <p className="mt-1 text-xs text-gray-600">All-time earned points</p>
@@ -61,18 +70,18 @@ export default function MyPointsCard() {
           <div className="grid grid-cols-2 gap-4 pb-6">
             <div>
               <p className="text-xs text-gray-600">Today</p>
-              <strong className="text-base text-[#162B6E]">{isLoading ? "…" : data?.today ?? 0} pts</strong>
+              <strong className="text-base text-[#162B6E]">{isLoading ? "…" : summary?.today ?? 0} pts</strong>
             </div>
             <div>
               <p className="text-xs text-gray-600">This Week</p>
-              <strong className="text-base text-[#162B6E]">{isLoading ? "…" : data?.week ?? 0} pts</strong>
+              <strong className="text-base text-[#162B6E]">{isLoading ? "…" : summary?.week ?? 0} pts</strong>
             </div>
           </div>
           <h3 className="mb-3 text-sm font-semibold text-gray-950">Where your points came from</h3>
           <div className="space-y-3">
             {labels.map(({ key, label, symbol }) => {
-              const amount = data?.breakdown.find(b => b.activity === key)?.points ?? 0;
-              const max = Math.max(1, ...(data?.breakdown.map(b => b.points) ?? []));
+              const amount = summary?.breakdown.find(b => b.activity === key)?.points ?? 0;
+              const max = Math.max(1, ...(summary?.breakdown.map(b => b.points) ?? []));
               return (
                 <div key={key}>
                   <div className="mb-1 flex items-center justify-between gap-2 text-xs">
@@ -88,7 +97,7 @@ export default function MyPointsCard() {
               );
             })}
           </div>
-          {data?.historicalPointsNote && (
+          {summary?.historicalPointsNote && (
             <p className="mt-4 text-xs leading-relaxed text-gray-500">{data.historicalPointsNote}</p>
           )}
           <div className="mb-3 mt-6 border-t border-gray-100 pt-4">
@@ -96,7 +105,7 @@ export default function MyPointsCard() {
             <p className="mt-1 text-xs text-gray-500">Latest awards</p>
           </div>
           <ol className="space-y-3">
-            {(data?.history ?? []).map((event, index) => (
+            {events.map((event, index) => (
               <li key={event.activityReference + "-" + event.awardedAt + "-" + index}
                 className="flex items-start justify-between gap-2 text-xs">
                 <div className="min-w-0">
@@ -110,10 +119,20 @@ export default function MyPointsCard() {
                 <span className="shrink-0 font-semibold text-green-700">+{event.points}</span>
               </li>
             ))}
-            {!isLoading && !data?.history.length && (
+            {!isLoading && !events.length && (
               <li className="text-xs text-gray-500">No itemized awards yet. Your next qualifying activity will appear here.</li>
             )}
           </ol>
+          {hasNextPage && (
+            <button
+              type="button"
+              disabled={isFetchingNextPage}
+              className="mt-4 rounded-full border border-teal-700 px-4 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-50 disabled:opacity-50"
+              onClick={() => void fetchNextPage()}
+            >
+              {isFetchingNextPage ? "Loading activity…" : "Show more activity"}
+            </button>
+          )}
         </>
       )}
     </section>
