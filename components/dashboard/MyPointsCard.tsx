@@ -98,7 +98,7 @@ export default function MyPointsCard() {
             })}
           </div>
           {summary?.historicalPointsNote && (
-            <p className="mt-4 text-xs leading-relaxed text-gray-500">{data.historicalPointsNote}</p>
+            <p className="mt-4 text-xs leading-relaxed text-gray-500">{summary.historicalPointsNote}</p>
           )}
           <div className="mb-3 mt-6 border-t border-gray-100 pt-4">
             <h3 className="text-sm font-semibold text-gray-950">Recent activity</h3>
