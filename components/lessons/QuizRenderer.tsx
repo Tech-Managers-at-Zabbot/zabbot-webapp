@@ -68,7 +68,7 @@ const QuizRenderer: React.FC<QuizRendererProps> = ({
     setSubmittingAnswer(true);
     try {
       const result = await axiosInstance.post(
-        `/lessons/quiz/${quiz.id}/submit-answer`, { answer },
+        `/lessons/quizzes/${quiz.id}/submit-answer`, { answer },
       );
       const graded = result.data.data as {
         isCorrect: boolean; attemptNumber: number;
