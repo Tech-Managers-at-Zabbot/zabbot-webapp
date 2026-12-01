@@ -1,205 +1,112 @@
 import React from "react";
 import InAppButton from "../InAppButton";
-import { useRouter } from 'next/navigation';
+import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { usePageLanguage } from "@/contexts/LanguageContext";
 
-const PremiumFeaturesOre = ({ handleClick }: { handleClick: () => void }) => {
-
-const { getPageText } =
-      usePageLanguage("userDashboard");
-
-  return (
-    <div
-      className="relative w-full border border-gray-200 rounded-lg shadow-xl hover:shadow-2xl transition-all duration-300 ease-in-out transform hover:-translate-y-1"
-      style={{ fontFamily: "Lexend", backgroundColor: '#6BBBEB' }}
-    >
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end h-full min-h-[200px] sm:min-h-[160px]">
-        {/* Content Section */}
-        <section className="flex-1 py-4 sm:py-6 px-4 sm:px-[5%] z-10 w-full sm:pr-[160px] md:pr-[200px] lg:pr-[181px]">
-          {/* Title Section */}
-          <div className="flex flex-col space-y-1 sm:space-y-2 md:space-y-3 mb-4 sm:mb-6 lg:mb-8">
-              <h3 
-                className="text-xl sm:text-lg md:text-2xl lg:text-3xl font-bold break-words"
-                style={{color: '#162B6E'}}
-              >
-                {getPageText('chat_ore')}
-              </h3>
-              <p 
-                className="text-sm sm:text-sm md:text-base font-normal leading-relaxed break-words max-w-[280px]"
-                style={{color: '#2E2A2A'}}
-              >
-                {getPageText('ai_powered')}
-              </p>
-          </div>
-
-          {/* Button Section */}
-          <div className="z-10">
-          <InAppButton
-          background="#162B6E"
-          paddingTop="16px"
-          paddingBottom="16px"
-          paddingLeft="24px"
-          paddingRight="24px"
-          borderRadius="35.13px"
-          width="100px"
-          onClick={handleClick}
-        >
-          <div className="text-white font-[700] text-[12px] sm:text-[14px] leading-[100%]">
-            {getPageText('get_started')}
-          </div>
-        </InAppButton>
-          </div>
-        </section>
-
-        {/* Image Section */}
-       {/* Image Section */}
-<section className="relative flex-shrink-0 w-[50%] sm:w-auto mt-4 sm:mt-0">
-  <div className="relative sm:absolute sm:bottom-0 sm:right-[-10px] flex justify-center sm:block w-full sm:w-[140px] md:w-[180px] lg:w-[230px] h-auto">
-    <Image
-      src={'/userDashboard/ore-image.svg'}
-      alt="Feature illustration"
-      className="object-contain"
-      width={250}
-      height={55}
-    />
-  </div>
-</section>
-
-      </div>
-    </div>
-  );
+/**
+ * Two explicitly reserved zones keep headings and buttons out of the artwork,
+ * even when the dashboard grid shrinks to narrow three-column cards.
+ * Titles span the card width; art lives only in the bottom-right grid cell.
+ */
+type FeatureTileProps = {
+  title: string;
+  description?: string;
+  image: string;
+  imageAlt: string;
+  background: string;
+  titleColor: string;
+  buttonColor: string;
+  onClick: () => void;
 };
 
-const PremiumFeaturesPara = ({ handleClick }: { handleClick: () => void }) => {
-  const { getPageText } =
-      usePageLanguage("userDashboard");
-
+const FeatureTile = ({
+  title, description, image, imageAlt, background, titleColor, buttonColor, onClick,
+}: FeatureTileProps) => {
+  const { getPageText } = usePageLanguage("userDashboard");
   return (
-    <div
-      className="relative w-full border border-gray-200 rounded-lg shadow-xl hover:shadow-2xl transition-all duration-300 ease-in-out transform hover:-translate-y-1"
-      style={{ fontFamily: "Lexend", backgroundColor: '#FFF351' }}
+    <article
+      className="relative flex h-full min-h-[270px] flex-col overflow-hidden rounded-lg border border-gray-200 shadow-xl transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl"
+      style={{ fontFamily: "Lexend", backgroundColor: background }}
     >
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end h-full min-h-[200px] sm:min-h-[160px]">
-        {/* Content Section */}
-        <section className="flex-1 py-4 sm:py-6 px-4 sm:px-[5%] z-10 w-full sm:pr-[160px] md:pr-[200px] lg:pr-[220px]">
-          {/* Title Section */}
-          <div className="flex flex-col space-y-1 sm:space-y-2 md:space-y-3 mb-4 sm:mb-6 lg:mb-8">
-              <h3 
-                className="text-xl flex sm:text-lg md:text-2xl lg:text-3xl font-bold break-words"
-                style={{color: '#101828'}}
-              >
-                {getPageText('pronounce')} {getPageText('with_para')}
-              </h3>
-          </div>
-
-          {/* Button Section */}
-          <div className="z-10">
-          <InAppButton
-          background="#1671D9"
-          paddingTop="8px"
-          paddingBottom="8px"
-          paddingLeft="16px"
-          paddingRight="16px"
-          borderRadius="35.13px"
-           width="100px"
-          onClick={handleClick}
+      <div className="relative z-10 w-full px-4 pt-5 pb-2">
+        <h3
+          className="max-w-full break-normal text-[clamp(1.125rem,1.55vw,1.5rem)] font-bold leading-[1.2] [overflow-wrap:normal]"
+          style={{ color: titleColor }}
         >
-          <div className="text-white font-[700] text-[12px] sm:text-[14px] leading-[100%]">
-            {getPageText('get_started')}
-          </div>
-        </InAppButton>
-          </div>
-        </section>
-
-        {/* Image Section */}
-        <section className="relative flex-shrink-0 w-full sm:w-auto mt-4 sm:mt-0">
-          <div className="relative sm:absolute sm:bottom-0 sm:right-[8px] flex justify-center sm:block w-full sm:w-[140px] md:w-[180px] lg:w-[200px] h-auto">
-            <Image
-              src={'/userDashboard/para-image.svg'}
-              alt="Feature illustration"
-              className="object-contain"
-              width={250}
-              height={55}
-            />
-          </div>
-        </section>
+          {title}
+        </h3>
       </div>
-    </div>
-  );
-};
 
-const PremiumFeaturesOwe = ({ handleClick }: { handleClick: () => void }) => {
-  const { getPageText } =
-      usePageLanguage("userDashboard");
-
-  return (
-    <div
-      className="relative w-full border border-gray-200 rounded-lg shadow-xl hover:shadow-2xl transition-all duration-300 ease-in-out transform hover:-translate-y-1"
-      style={{ fontFamily: "Lexend", backgroundColor: '#E66D58' }}
-    >
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end h-full min-h-[200px] sm:min-h-[160px]">
-        {/* Content Section */}
-        <section className="flex-1 py-4 sm:py-6 px-4 sm:px-[5%] z-10 w-full sm:pr-[160px] md:pr-[180px] lg:pr-[230px]">
-          {/* Title Section */}
-          <div className="flex flex-col space-y-1 sm:space-y-2 md:space-y-3 mb-4 sm:mb-6 lg:mb-8">
-              <h3 
-                className="text-xl sm:text-lg md:text-2xl lg:text-3xl font-bold break-words"
-                style={{color: '#101828'}}
-              >
-                {getPageText('listen_with_owe')}
-              </h3>
-          </div>
-
-          {/* Button Section */}
-          <div className="z-10">
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] items-end gap-1 px-3 pb-0 sm:px-4">
+        <div className="relative z-10 flex min-w-0 flex-col items-start justify-end gap-4 pb-4">
+          {description && (
+            <p className="max-w-full text-[clamp(0.7rem,0.9vw,0.875rem)] leading-relaxed text-[#2E2A2A] [overflow-wrap:normal]">
+              {description}
+            </p>
+          )}
           <InAppButton
-          background="#162B6E"
-          paddingTop="8px"
-          paddingBottom="8px"
-          paddingLeft="16px"
-          paddingRight="16px"
-          borderRadius="35.13px"
-           width="100px"
-          onClick={handleClick}
-        >
-          <div className="text-white font-[700] text-[12px] sm:text-[14px] leading-[100%]">
-            {getPageText('get_started')}
-          </div>
-        </InAppButton>
-          </div>
-        </section>
-
-        {/* Image Section */}
-        <section className="relative flex-shrink-0 w-full sm:w-auto mt-4 sm:mt-0">
-          <div className="relative sm:absolute sm:bottom-[-20] sm:right-[20px] flex justify-center sm:block w-full sm:w-[140px] md:w-[160px] lg:w-[210px] h-auto">
-            <Image
-              src={'/userDashboard/owe-image.png'}
-              alt="Feature illustration"
-              className="object-contain"
-              width={200}
-              height={55}
-            />
-          </div>
-        </section>
+            background={buttonColor}
+            paddingTop="10px"
+            paddingBottom="10px"
+            paddingLeft="12px"
+            paddingRight="12px"
+            borderRadius="35.13px"
+            width="100px"
+            onClick={onClick}
+          >
+            <span className="whitespace-nowrap text-xs font-bold text-white">
+              {getPageText("get_started")}
+            </span>
+          </InAppButton>
+        </div>
+        <div className="relative flex h-full min-h-[155px] min-w-0 items-end justify-end">
+          <Image
+            src={image}
+            alt={imageAlt}
+            width={250}
+            height={250}
+            className="block h-auto max-h-[185px] w-full object-contain object-bottom"
+          />
+        </div>
       </div>
-    </div>
+    </article>
   );
 };
 
 const PremiumFeaturesComponents = () => {
-   const router = useRouter();
-
-  const handlePronounceClick = (path: string) => {
-    if (!path) return;
-    
-    router.push(path);
-  }
+  const router = useRouter();
+  const { getPageText } = usePageLanguage("userDashboard");
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 w-full gap-4 sm:gap-6 transition-all duration-300 ease-in-out">
-      <PremiumFeaturesOre handleClick={() => handlePronounceClick('/premium/chat-with-ore')} />
-      <PremiumFeaturesPara handleClick={() => handlePronounceClick('/premium/pronounce-with-para')} />
-      <PremiumFeaturesOwe handleClick={() => handlePronounceClick('/premium/listen-with-owe')}/>
+    <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
+      <FeatureTile
+        title={getPageText("chat_ore")}
+        description={getPageText("ai_powered")}
+        image="/userDashboard/ore-image.svg"
+        imageAlt="Ọ̀rẹ́ chat companion"
+        background="#6BBBEB"
+        titleColor="#162B6E"
+        buttonColor="#162B6E"
+        onClick={() => router.push("/premium/chat-with-ore")}
+      />
+      <FeatureTile
+        title={`${getPageText("pronounce")} ${getPageText("with_para")}`}
+        image="/userDashboard/para-image.svg"
+        imageAlt="Pàrà pronunciation companion"
+        background="#FFF351"
+        titleColor="#101828"
+        buttonColor="#1671D9"
+        onClick={() => router.push("/premium/pronounce-with-para")}
+      />
+      <FeatureTile
+        title={getPageText("listen_with_owe")}
+        image="/userDashboard/owe-image.png"
+        imageAlt="Òwe listening companion"
+        background="#E66D58"
+        titleColor="#101828"
+        buttonColor="#162B6E"
+        onClick={() => router.push("/premium/listen-with-owe")}
+      />
     </div>
   );
 };
