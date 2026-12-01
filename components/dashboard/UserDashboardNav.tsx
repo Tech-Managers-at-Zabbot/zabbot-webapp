@@ -24,7 +24,7 @@ const UserDashboardNavbar = ({ showLogo = false }) => {
   const currentTab = searchParams.get("tab");
   const { addAlert } = useAlert();
   const { userDetails, setUserDetails } = useUser();
-  const isDashboardRoute = pathname === "/user-dashboard";
+  const isDashboardRoute = pathname === "/user-dashboard" || pathname.startsWith("/admin");
 
   const handleLogout = async () => {
     try {
