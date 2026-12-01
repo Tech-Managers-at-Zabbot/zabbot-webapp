@@ -10,7 +10,6 @@ import { FiSearch } from "react-icons/fi";
 import { useUser } from "@/contexts/UserContext";
 import { useServerChat } from "@/hooks/useServerChat";
 import ConversationCard from "@/components/premium/chat-with-ore/conversation-card";
-import { useLogUserStreak } from "@/services/generalApi/users/mutation";
 
 const ChatWithOre = () => {
 
@@ -22,7 +21,6 @@ const ChatWithOre = () => {
   const firstName = userDetails?.firstName || "User";
   const chatLetter = firstName.charAt(0).toUpperCase();
 
-  const { mutate: logUserStreak } = useLogUserStreak();
 
   // List of possible proverbs
   const allProverbs = [
@@ -55,7 +53,6 @@ const ChatWithOre = () => {
   };
 
   useEffect(() => {
-    logUserStreak();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
