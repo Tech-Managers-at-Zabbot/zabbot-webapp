@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import React, 
 { 
-  // useEffect, 
+  useEffect,
   useState 
 } from "react";
 import InAppButton from "../InAppButton";
@@ -55,16 +55,44 @@ const QuizRenderer: React.FC<QuizRendererProps> = ({
   const [attemptCount, setAttemptCount] = useState<number>(0);
   const [maxAttempts] = useState<number>(3);
   const [submittingAnswer, setSubmittingAnswer] = useState(false);
+  const [checkingAttempts, setCheckingAttempts] = useState(false);
   const [revealedAnswer, setRevealedAnswer] = useState<string | null>(null);
   const useServerGrading = process.env.NEXT_PUBLIC_ZABBOT_MY_POINTS_V1_ENABLED === "true";
 
   const { addAlert } = useAlert();
-  
+
+  useEffect(() => {
+    if (!useServerGrading || !quiz?.id) return;
+    let active = true;
+    setCheckingAttempts(true);
+    axiosInstance.get(`/lessons/quizzes/${quiz.id}/attempt-status`)
+      .then(response => {
+        if (!active) return;
+        const status = response.data?.data as {
+          attemptNumber: number;
+          isCorrect: boolean;
+          completed: boolean;
+          revealedAnswer: string | null;
+        };
+        setAttemptCount(status.attemptNumber);
+        setIsCorrect(status.isCorrect);
+        setHasSubmitted(status.completed);
+        setRevealedAnswer(status.revealedAnswer);
+      })
+      .catch(error => {
+        console.error("Unable to load previous quiz attempts", error);
+      })
+      .finally(() => {
+        if (active) setCheckingAttempts(false);
+      });
+    return () => { active = false; };
+  }, [quiz?.id, useServerGrading]);
+
   if (!quiz) return null;
 
   // The backend independently grades each attempt and determines any points.
   const submitServerAnswer = async (answer: string) => {
-    if (submittingAnswer || hasSubmitted) return;
+    if (submittingAnswer || checkingAttempts || hasSubmitted) return;
     setSubmittingAnswer(true);
     try {
       const result = await axiosInstance.post(
@@ -221,7 +249,7 @@ const QuizRenderer: React.FC<QuizRendererProps> = ({
   };
 
   const canSubmit = () => {
-    if (isCorrect || submittingAnswer) return false;
+    if (isCorrect || submittingAnswer || (useServerGrading && (checkingAttempts || hasSubmitted))) return false;
     if (quiz.quizType === QuizType.MULTIPLE_CHOICE) {
       return selectedAnswer !== "";
     } else if (quiz.quizType === QuizType.FILL_IN_BLANK) {
@@ -239,7 +267,7 @@ const QuizRenderer: React.FC<QuizRendererProps> = ({
         <button
           key={index}
           onClick={() => handleOptionSelect(option)}
-          disabled={submittingAnswer || (hasSubmitted && isCorrect)}
+          disabled={submittingAnswer || (useServerGrading && checkingAttempts) || (useServerGrading ? hasSubmitted : (hasSubmitted && isCorrect))}
           className={`
             w-full p-3 md:p-4 text-center rounded-[28px] border-2 transition-all duration-200
             ${
@@ -279,7 +307,7 @@ const QuizRenderer: React.FC<QuizRendererProps> = ({
         type="text"
         value={fillInAnswer}
         onChange={handleFillInChange}
-        disabled={submittingAnswer || (hasSubmitted && isCorrect)}
+        disabled={submittingAnswer || (useServerGrading && checkingAttempts) || (useServerGrading ? hasSubmitted : (hasSubmitted && isCorrect))}
         placeholder="Type here to fill in the blank...."
         className={`
           w-full p-3 md:p-4 rounded-lg border-2 text-[#98A2B3] text-sm md:text-lg font-medium
@@ -301,7 +329,7 @@ const QuizRenderer: React.FC<QuizRendererProps> = ({
               : "bg-gray-400 cursor-not-allowed"
           }`}
           onClick={handleSubmitAnswer}
-          disabled={!canSubmit() || submittingAnswer}
+          disabled={!canSubmit() || submittingAnswer || (useServerGrading && checkingAttempts)}
         >
           <IoIosSend size={24} color="#EBEBEB" />
         </button>
