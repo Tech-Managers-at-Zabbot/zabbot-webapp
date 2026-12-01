@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from "react";
 import { Box, CircularProgress, Typography } from "@mui/material";
 import { HiOutlineSpeakerWave } from "react-icons/hi2";
+import axiosInstance from "@/services/axiosInstance";
 import CongratulationsModal from "@/components/general/CongratulationsModal";
 import { useGetDailyWord } from "@/services/generalApi/userGoals/query";
 import {
@@ -35,6 +36,7 @@ const WordForTheDay = () => {
     userDetails,
     isGoalCompleted,
     completeGoal,
+    goalId,
     isCompletingDailyGoal,
     userDailyGoal,
     goalLoading,
@@ -57,7 +59,7 @@ const WordForTheDay = () => {
     userDetails?.languageId,
   );
 
-  const completeUserGoal = () => {
+  const completeUserGoal = (playbackTicket?: string) => {
     if (!audioPlayerLoading && !isGoalCompleted) {
       completeGoal(
         () => {
@@ -77,6 +79,7 @@ const WordForTheDay = () => {
         (error: any) => {
           console.error("Failed to complete goal:", error);
         },
+        playbackTicket,
       );
     }
   };
@@ -93,11 +96,23 @@ const WordForTheDay = () => {
     }
   }, [dailyWord, userDailyGoal]);
 
-  const handlePlayAudio = () => {
+  const handlePlayAudio = async () => {
     if (!dailyWordData?.audioUrls || dailyWordData?.audioUrls?.length === 0)
       return;
 
     setAudioPlayerLoading(true);
+    let playbackTicket: string | undefined;
+    if (process.env.NEXT_PUBLIC_ZABBOT_MY_POINTS_V1_ENABLED === "true" && !isGoalCompleted) {
+      try {
+        const response = await axiosInstance.post(`/lessons/goals/playback-start/${goalId}`);
+        playbackTicket = response.data?.data?.ticket;
+        if (!playbackTicket) throw new Error("Missing signed playback ticket");
+      } catch (error) {
+        console.error("Daily Word playback verification unavailable", error);
+        setAudioPlayerLoading(false);
+        return;
+      }
+    }
 
     const randomIndex = Math.floor(
       Math.random() * dailyWordData?.audioUrls?.length,
@@ -120,7 +135,7 @@ const WordForTheDay = () => {
     audio.addEventListener("ended", () => {
       if (!isGoalComplete) {
         // Only show success after completeGoal confirms the update.
-        completeUserGoal();
+        completeUserGoal(playbackTicket);
       }
       setIsPlaying(false);
       setAudioPlayerLoading(false);
