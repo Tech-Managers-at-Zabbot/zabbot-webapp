@@ -4,86 +4,66 @@ import React, { useState } from "react";
 
 const ProverbsComponent = () => {
   const [isHovered, setIsHovered] = useState(false);
-  const handleMouseEnter = () => setIsHovered(true);
-  const handleMouseLeave = () => setIsHovered(false);
-
-  const { getPageText } =
-        usePageLanguage("userDashboard");
+  const { getPageText } = usePageLanguage("userDashboard");
 
   return (
     <section
-      className="relative w-full items-center justify-center flex min-h-[200px] sm:min-h-[250px] md:min-h-[280px] lg:min-h-[320px] bg-[url('/userDashboard/proverbs-history-card.png')] bg-cover bg-center rounded-lg md:rounded-xl overflow-hidden"
-      style={{
-        boxShadow:
-          "-4px 4px 12px rgba(0, 0, 0, 0.1), -8px 8px 20px rgba(0, 0, 0, 0.15)",
-        fontFamily: "Lexend",
-      }}
+      className="relative h-full min-h-[270px] w-full overflow-hidden rounded-lg bg-[url('/userDashboard/proverbs-history-card.png')] bg-[length:100%_100%] bg-center bg-no-repeat shadow-lg [container-type:inline-size] md:rounded-xl"
+      style={{ fontFamily: "Lexend" }}
     >
-      <div className="flex-1 absolute gap-1 top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 lg:top-40 lg:left-20 xl:top-40 xl:left-25 2xl:left-30 lg:transform-none flex justify-center items-center flex-col w-full">
-        <div className="font-bold text-center text-lg sm:text-xl md:text-2xl lg:text-3xl xl:text-4xl leading-tight text-white">
+      {/* Keep the background chalkboard and its proportional text aligned
+          while matching the height of the neighboring promotional tiles. */}
+      <div className="absolute left-[9%] top-[19%] z-10 flex h-[69%] w-[56%] flex-col items-center justify-center gap-[2cqw] text-center">
+        <div className="w-full font-bold leading-[1.15] text-white text-[clamp(0.7rem,5cqw,1.55rem)]">
           <h3>{getPageText("proverbs")},</h3>
           <h3>{getPageText("history")} {getPageText("and")}</h3>
           <h3>{getPageText("humour")}</h3>
         </div>
-        <div className="flex justify-center items-center mt-2">
-          <button
-            className="px-3 sm:px-4 md:px-5 hover:bg-transparent hover:text-white hover:border hover:border-white font-bold text-xs sm:text-sm md:text-base text-center leading-tight text-[#127978] py-2 sm:py-2.5 md:py-3 bg-white rounded-full transition-all duration-200"
-            onMouseEnter={handleMouseEnter}
-            onMouseLeave={handleMouseLeave}
-            disabled={isHovered}
-          >
-            {isHovered ? getPageText("coming_soon") : getPageText("learn_more")}
-          </button>
-        </div>
+        <button
+          className="max-w-full rounded-full bg-white px-[3cqw] py-[1.6cqw] text-[clamp(0.6rem,2.8cqw,0.9rem)] font-bold leading-tight text-[#127978] transition-colors hover:border hover:border-white hover:bg-transparent hover:text-white"
+          onMouseEnter={() => setIsHovered(true)}
+          onMouseLeave={() => setIsHovered(false)}
+          disabled={isHovered}
+        >
+          {isHovered ? getPageText("coming_soon") : getPageText("learn_more")}
+        </button>
       </div>
-
-      <div className="absolute right-0 bottom-0">
-        <img
-          src="/userDashboard/grandpa-owl-book.png"
-          alt="Grandpa owl reading a book"
-          className="w-16 sm:w-20 md:w-28 lg:w-36 xl:w-44 h-20 sm:h-24 md:h-32 lg:h-40 xl:h-52 object-fill"
-        />
-      </div>
+      <img
+        src="/userDashboard/grandpa-owl-book.png"
+        alt="Grandpa owl reading a book"
+        className="pointer-events-none absolute bottom-0 right-0 h-auto max-h-[72%] w-[36%] object-contain object-bottom"
+      />
     </section>
   );
 };
 
 const ConsonantComponent = () => {
   const [isHovered, setIsHovered] = useState(false);
-  const handleMouseEnter = () => setIsHovered(true);
-  const handleMouseLeave = () => setIsHovered(false);
-    const { getPageText } =
-        usePageLanguage("userDashboard");
+  const { getPageText } = usePageLanguage("userDashboard");
+
   return (
     <section
-      className="relative w-full flex-col min-h-[200px] sm:min-h-[250px] md:min-h-[280px] lg:min-h-[320px] justify-between items-center flex bg-[#FFFF79] rounded-lg md:rounded-xl overflow-hidden"
-      style={{
-        boxShadow:
-          "-4px 4px 12px rgba(0, 0, 0, 0.1), -8px 8px 20px rgba(0, 0, 0, 0.15)",
-        fontFamily: "Lexend",
-      }}
+      className="relative flex h-full min-h-[270px] flex-col overflow-hidden rounded-lg bg-[#FFFF79] p-4 shadow-lg md:rounded-xl"
+      style={{ fontFamily: "Lexend" }}
     >
-      <div className="flex flex-col justify-center items-center text-center px-4 sm:px-6">
-        <div className="text-[#5DA0D7] font-bold text-xl sm:text-2xl md:text-3xl lg:text-4xl xl:text-5xl leading-tight">
-          <h3>{getPageText("consonant")}</h3>
-          <h3>{getPageText("toolkit")}</h3>
-        </div>
-        <div className="flex justify-center items-center mt-2 sm:mt-3">
-          <button
-            className="px-3 sm:px-4 md:px-5 hover:bg-transparent hover:text-[#207EC5] hover:border hover:border-[#207EC5] font-bold text-xs sm:text-sm md:text-base text-center leading-tight text-white py-2 sm:py-2.5 md:py-3 bg-[#207EC5] rounded-full transition-all duration-200"
-            onMouseEnter={handleMouseEnter}
-            onMouseLeave={handleMouseLeave}
-            disabled={isHovered}
-          >
-            {isHovered ? getPageText("coming_soon") : getPageText("learn_more")}
-          </button>
-        </div>
+      <div className="relative z-10 flex flex-col items-center gap-3 text-center">
+        <h3 className="text-[clamp(1.15rem,1.8vw,1.75rem)] font-bold leading-tight text-[#5DA0D7]">
+          {getPageText("consonant")} {getPageText("toolkit")}
+        </h3>
+        <button
+          className="rounded-full bg-[#207EC5] px-4 py-2 text-xs font-bold text-white transition-colors hover:border hover:border-[#207EC5] hover:bg-transparent hover:text-[#207EC5] sm:text-sm"
+          onMouseEnter={() => setIsHovered(true)}
+          onMouseLeave={() => setIsHovered(false)}
+          disabled={isHovered}
+        >
+          {isHovered ? getPageText("coming_soon") : getPageText("learn_more")}
+        </button>
       </div>
-      <div className="w-full flex justify-center items-end flex-grow">
+      <div className="relative flex min-h-0 flex-1 items-end justify-center pt-3">
         <img
           src="/userDashboard/nesting-bird.png"
           alt="A nesting bird"
-          className="w-28 sm:w-36 md:w-44 lg:w-52 xl:w-60 h-auto max-h-28 sm:max-h-32 md:max-h-36 lg:max-h-40 object-contain"
+          className="block max-h-[170px] w-auto max-w-[90%] object-contain object-bottom"
         />
       </div>
     </section>
@@ -92,50 +72,36 @@ const ConsonantComponent = () => {
 
 const InviteFriendsComponent = () => {
   const [isHovered, setIsHovered] = useState(false);
-  const handleMouseEnter = () => setIsHovered(true);
-  const handleMouseLeave = () => setIsHovered(false);
-
-   const { getPageText } =
-        usePageLanguage("userDashboard");
+  const { getPageText } = usePageLanguage("userDashboard");
 
   return (
     <section
-      className="relative w-full flex justify-around md:justify-between min-h-[200px] sm:min-h-[250px] md:min-h-[280px] lg:min-h-[320px] bg-[#60C6A0] rounded-lg md:rounded-xl overflow-hidden"
-      style={{
-        boxShadow:
-          "-4px 4px 12px rgba(0, 0, 0, 0.1), -8px 8px 20px rgba(0, 0, 0, 0.15)",
-        fontFamily: "Lexend",
-      }}
+      className="relative flex h-full min-h-[270px] flex-col overflow-hidden rounded-lg bg-[#60C6A0] shadow-lg md:rounded-xl"
+      style={{ fontFamily: "Lexend" }}
     >
-      <div className="flex flex-1 flex-col pl-4 sm:pl-6 md:pl-8 lg:pl-6 w-full max-w-1/2 items-start justify-center py-4 sm:py-6 gap-3 sm:gap-4 md:gap-5">
-        <div className="flex flex-col gap-2 sm:gap-3 md:gap-4">
-          <div className="font-bold text-lg sm:text-xl md:text-2xl lg:text-3xl xl:text-4xl leading-tight text-white">
-            <h2>{getPageText("invite")}</h2>
-            <h2>{getPageText("friends")}</h2>
-          </div>
-
-          <div className="font-bold text-sm sm:text-base md:text-lg lg:text-xl leading-tight text-white">
-            <h2>{getPageText("win_prizes")}</h2>
-          </div>
-        </div>
-
-        <div className="flex justify-start items-center">
+      <div className="relative z-10 w-full px-4 pt-5">
+        <h3 className="text-[clamp(1.15rem,1.8vw,1.75rem)] font-bold leading-tight text-white">
+          {getPageText("invite")} {getPageText("friends")}
+        </h3>
+        <p className="mt-2 text-[clamp(0.75rem,1.1vw,1rem)] font-bold leading-snug text-white">
+          {getPageText("win_prizes")}
+        </p>
+      </div>
+      <div className="grid flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] items-end gap-1 px-4">
+        <div className="relative z-10 pb-4">
           <button
-            className="px-3 sm:px-4 md:px-5 hover:bg-transparent hover:border hover:border-white hover:text-white font-bold text-xs sm:text-sm md:text-base text-center leading-tight text-white py-2 sm:py-2.5 md:py-3 bg-[#266950] rounded-full transition-all duration-200"
-            onMouseEnter={handleMouseEnter}
-            onMouseLeave={handleMouseLeave}
+            className="rounded-full bg-[#266950] px-3 py-2 text-xs font-bold text-white transition-colors hover:border hover:border-white hover:bg-transparent sm:text-sm"
+            onMouseEnter={() => setIsHovered(true)}
+            onMouseLeave={() => setIsHovered(false)}
             disabled={isHovered}
           >
             {isHovered ? getPageText("coming_soon") : getPageText("get_link")}
           </button>
         </div>
-      </div>
-
-      <div className="flex-shrink-0 flex justify-right items-end">
         <img
           src="/userDashboard/parrot-mascot.png"
           alt="A parrot on a tree branch"
-          className="w-20 sm:w-24 md:w-48 lg:w-40 xl:w-40 h-auto max-h-full object-fill"
+          className="block max-h-[175px] w-full object-contain object-bottom"
         />
       </div>
     </section>
