@@ -277,6 +277,7 @@ const Flashcards = () => {
   const pointsSession = useRef<string | null>(null);
   const startingPointsSession = useRef<Promise<string | null> | null>(null);
   const revealedPointsCards = useRef<Set<string>>(new Set());
+  const bothSidesViewed = useRef<Set<string>>(new Set());
   const pointsEnabled = process.env.NEXT_PUBLIC_ZABBOT_MY_POINTS_V1_ENABLED === "true";
 
   const getPointsSession = async (): Promise<string | null> => {
@@ -406,6 +407,8 @@ const Flashcards = () => {
     if (stage === "preview") {
       setStage("details");
     } else {
+      // A card counts as studied after both faces have been seen.
+      if (card?.id) bothSidesViewed.current.add(card.id);
       setIsFlipped((prev) => !prev);
     }
   };
@@ -413,8 +416,8 @@ const Flashcards = () => {
   const handleNextCard = () => {
     // A studied card has been viewed on both sides, then advanced via Next.
     // Merely opening the detail face or skipping without flipping earns nothing.
-    if (stage === "details" && isFlipped) {
-      void recordStudiedCard(card?.id);
+    if (stage === "details" && card?.id && bothSidesViewed.current.has(card.id)) {
+      void recordStudiedCard(card.id);
     }
     if (currentIndex + 1 === flashcardsData.length) {
       setShowConfetti(true);
