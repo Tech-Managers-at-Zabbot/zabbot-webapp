@@ -9,6 +9,7 @@ import { useAlert } from "next-alert";
 import React, { useState, useRef } from "react";
 import { X } from "lucide-react";
 import { convertRecordingToWav } from "@/lib/audio/convertRecordingToWav";
+import ParaPointsStatus from "@/components/general/ParaPointsStatus";
 import ParaPitchGraph from "@/components/general/ParaPitchGraph";
 import ParaScoringDiagnosticsPanel from "@/components/general/ParaScoringDiagnosticsPanel";
 
@@ -211,6 +212,8 @@ const InLessonRecordWithPara = ({
               textSimilarity: feedbackRes.data.textSimilarity,
               pitchFeedback: feedbackRes.data.pitchFeedback,
               scoringDiagnostics: feedbackRes.data.scoringDiagnostics,
+              pointsAwardStatus: feedbackRes.data.pointsAwardStatus,
+              pointsAwardReference: feedbackRes.data.pointsAwardReference,
             });
           } else {
             console.error("Feedback request failed");
@@ -323,6 +326,7 @@ const InLessonRecordWithPara = ({
                   </div>
                 )} */}
 
+                {processedData.pointsAwardStatus && <ParaPointsStatus key={processedData.pointsAwardReference ?? 'current-attempt'} status={processedData.pointsAwardStatus} />}
                 {processedData.pitchFeedback && <ParaPitchGraph feedback={processedData.pitchFeedback} />}
                 {processedData.scoringDiagnostics && <ParaScoringDiagnosticsPanel diagnostics={processedData.scoringDiagnostics} />}
                 {!processedData.pitchFeedback && processedData.plot && (

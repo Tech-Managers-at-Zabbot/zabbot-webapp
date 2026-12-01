@@ -6,17 +6,38 @@ import { createHmac, randomUUID } from "node:crypto";
 // submit them after the media element's onended event.
 type OweVoice = "sade" | "femi" | "funmi" | "segun";
 export async function POST(request: NextRequest): Promise<Response> {
-  if (process.env.ZABBOT_POINTS_V1_ENFORCE !== "true") {
-    return NextResponse.json({ message: "Òwe listening is unavailable" }, { status: 404 });
-  }
   const spitchKey = process.env.SPITCH_API_KEY;
   const secret = process.env.ZABBOT_POINTS_OWE_ATTESTATION_SECRET;
   const bearerToken = request.cookies.get("access_token")?.value;
-  if (!spitchKey || !secret || secret.length < 32) {
+  if (!spitchKey) {
     return NextResponse.json({ message: "Òwe speech is not configured" }, { status: 503 });
   }
   if (!bearerToken) {
     return NextResponse.json({ message: "Login required" }, { status: 401 });
+  }
+  // Authorize premium use on the trusted backend BEFORE any paid Spitch TTS
+  // request. Browser navigation or a login cookie is not entitlement evidence.
+  const backendBase = process.env.ZABBOT_API_INTERNAL_URL || process.env.NEXT_PUBLIC_API_URL;
+  if (!backendBase) {
+    return NextResponse.json({ message: "Entitlement verification unavailable" }, { status: 503 });
+  }
+  try {
+    const check = await fetch(`${backendBase.replace(/\/$/, "")}/lessons/leaderboard/owe-speech-access`, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${bearerToken}` },
+      cache: "no-store",
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!check.ok) {
+      const status = check.status === 401 ? 401 : check.status === 403 ? 403 : 503;
+      return NextResponse.json(
+        { message: status === 403 ? "Subscription required" : "Unable to verify Òwe access" },
+        { status },
+      );
+    }
+  } catch (error) {
+    console.error("Òwe premium access check unavailable", error);
+    return NextResponse.json({ message: "Unable to verify Òwe access" }, { status: 503 });
   }
   const body = await request.json().catch(() => null);
   const text = typeof body?.text === "string" ? body.text.trim() : "";
@@ -36,16 +57,21 @@ export async function POST(request: NextRequest): Promise<Response> {
       return NextResponse.json({ message: "Unable to generate Òwe audio" }, { status: 502 });
     }
     const audio = await upstream.arrayBuffer();
-    const eventId = randomUUID();
-    const timestamp = Date.now();
-    const signature = createHmac("sha256", secret)
-      .update(bearerToken + "\n" + eventId + "\n" + timestamp + "\nowe-playback")
-      .digest("hex");
+    // Òwe listening is independent of the Points v1 feature flag.
+    // Only mint award evidence when scoring is enabled and properly signed.
+    const signingReady = process.env.ZABBOT_POINTS_V1_ENFORCE === "true" &&
+      typeof secret === "string" && secret.length >= 32;
+    const eventId = signingReady ? randomUUID() : null;
+    const timestamp = signingReady ? Date.now() : null;
+    const signature = signingReady && eventId && timestamp
+      ? createHmac("sha256", secret!)
+        .update(bearerToken + "\n" + eventId + "\n" + timestamp + "\nowe-playback")
+        .digest("hex") : null;
     return new Response(audio, {
       headers: {
         "Content-Type": "audio/wav",
         "Cache-Control": "no-store",
-        "x-zabbot-owe-playback-receipt": [eventId, timestamp, signature].join("."),
+        ...(signature ? { "x-zabbot-owe-playback-receipt": [eventId, timestamp, signature].join(".") } : {}),
       },
     });
   } catch (error) {

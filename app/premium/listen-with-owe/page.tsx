@@ -19,6 +19,7 @@ const ListenWithOwe = () => {
 
     const [audioUrl, setAudioUrl] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
+    const [pointsNotice, setPointsNotice] = useState<string | null>(null);
     const [hoveredHistoryItem, setHoveredHistoryItem] = useState<string | null>(null);
 
     useEffect(() => {
@@ -75,6 +76,7 @@ useEffect(() => {
     };
 
     const handleSpeak = async () => {
+        setPointsNotice(null);
         setLoading(true);
         setAudioUrl(null);
         try {
@@ -106,13 +108,26 @@ useEffect(() => {
                 if (receipt) {
                     const [eventId, timestamp, signature] = receipt.split(".");
                     if (eventId && timestamp && signature) {
-                        void axiosInstance.post(
-                            "/lessons/leaderboard/owe-speech-attestation",
-                            { eventId, timestamp: Number(timestamp) },
-                            { headers: { "x-zabbot-owe-attestation": signature } },
-                        ).catch(error =>
-                            console.error("Òwe completed listening could not be credited", error));
+                        // Safe retry: server-side event UUID uniqueness prevents
+                        // awarding twice if the first response was lost.
+                        void (async () => {
+                            for (let attempt = 0; attempt < 2; attempt++) {
+                                try {
+                                    await axiosInstance.post(
+                                        "/lessons/leaderboard/owe-speech-attestation",
+                                        { eventId, timestamp: Number(timestamp) },
+                                        { headers: { "x-zabbot-owe-attestation": signature } },
+                                    );
+                                    return;
+                                } catch (error) {
+                                    console.error("Òwe completed listening credit failed", error);
+                                }
+                            }
+                            setPointsNotice("Listening finished, but your points could not be confirmed. Please try another SPEAK.");
+                        })();
                     }
+                } else if (process.env.NEXT_PUBLIC_ZABBOT_MY_POINTS_V1_ENABLED === "true") {
+                    setPointsNotice("Listening finished, but points tracking is temporarily unavailable.");
                 }
             };
             audio.onerror = error => {
@@ -279,6 +294,9 @@ useEffect(() => {
                                         >
                                             {speaking ? 'Listening...' : 'Speak'}
                                         </button>
+                                        {pointsNotice && (
+                                            <p role="status" className="mt-2 max-w-sm text-sm text-amber-200">{pointsNotice}</p>
+                                        )}
                                     </div>
                                 </div>
                                 <div className='flex justify-between items-center mt-4 text-white'>

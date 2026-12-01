@@ -177,7 +177,7 @@ const QuizRenderer: React.FC<QuizRendererProps> = ({
   };
 
   const handleFillInChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!hasSubmitted) {
+    if (!hasSubmitted || (useServerGrading && practicing)) {
       setFillInAnswer(e.target.value);
     }
   };
@@ -317,7 +317,7 @@ const QuizRenderer: React.FC<QuizRendererProps> = ({
         type="text"
         value={fillInAnswer}
         onChange={handleFillInChange}
-        disabled={submittingAnswer || (useServerGrading && checkingAttempts) || (useServerGrading ? hasSubmitted : (hasSubmitted && isCorrect))}
+        disabled={submittingAnswer || (useServerGrading && checkingAttempts) || (useServerGrading ? (hasSubmitted && !practicing) : (hasSubmitted && isCorrect))}
         placeholder="Type here to fill in the blank...."
         className={`
           w-full p-3 md:p-4 rounded-lg border-2 text-[#98A2B3] text-sm md:text-lg font-medium
