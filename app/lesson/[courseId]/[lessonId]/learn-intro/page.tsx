@@ -199,7 +199,7 @@ const LessonDescriptionComponent = ({
                 src={lesson?.lessonImg || "/lessons/yoruba.png"}
                 // "/lessons/yoruba.png"
                 alt="Yoruba Culture"
-                className="w-full h-[180px] sm:h-[220px] md:h-[250px] lg:h-[300px] object-cover"
+                className="block w-full h-auto max-h-[min(65vh,440px)] object-contain"
               />
             </div>
           </div>
