@@ -32,3 +32,16 @@ test("five-card server-authoritative scoring remains in place", () => {
   assert.match(source, /recordStudiedCard\(card\.id\)/);
   assert.match(source, /\/lessons\/flashcards\/points-sessions\/\$\{sessionId\}\/reveal/);
 });
+
+test("dashboard flashcard preview reads the same authenticated learner progress", () => {
+  const dashboard = fs.readFileSync(
+    path.join(__dirname, "../components/dashboard/FlashCard.tsx"), "utf8",
+  );
+  assert.match(dashboard, /useUser\(\)/);
+  assert.match(dashboard, /const learnerId: string = userDetails\?\.id \|\| ""/);
+  assert.match(dashboard, /localStorage\.getItem\(`\$\{FLASHCARD_STORAGE_KEY\}:\$\{learnerId\}`\)/);
+  assert.doesNotMatch(dashboard, /localStorage\.getItem\(FLASHCARD_STORAGE_KEY\)/);
+  assert.match(dashboard, /setCurrentFlashCardIndex\(0\)/);
+  assert.match(dashboard, /Number\(index\) < flashcardsData\.length/);
+  assert.match(dashboard, /\[learnerId, flashcardsLoading, flashcardsData\.length\]/);
+});
