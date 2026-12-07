@@ -70,9 +70,9 @@ return (
             </Head>
             <main className="flex flex-col bg-[#002557] relative p-5">
                 <section className="w-full">
-                    <div className="flex">
+                    <div className="flex flex-col lg:flex-row lg:items-start gap-4 lg:gap-6">
                         {/* Left Pane */}
-                        <div className="hidden lg:block w-1/4 max-w-80 border-r p-2 pr-20 bg-[#002557] text-white" style={{
+                        <div className="hidden lg:block lg:w-[28%] lg:max-w-80 lg:shrink-0 lg:sticky lg:top-4 border-r border-[#28517d] p-2 pr-3 bg-[#002557] text-white" style={{
                             fontFamily: "Lexend", fontWeight: 400, textAlign: "left"
                         }}>
                             <div className="mb-4">
@@ -81,7 +81,7 @@ return (
                                     <input
                                         type="text"
                                         placeholder="Search"
-                                        className="w-70 pl-10 pr-4 py-2 border rounded-lg text-white"
+                                        className="w-full min-w-0 pl-10 pr-4 py-2 border rounded-lg text-white"
                                         value={searchTerm}
                                         onChange={(e) => setSearchTerm(e.target.value)}
                                     />
@@ -90,7 +90,7 @@ return (
 
                             {/* Pronunciation List */}
                             {!!filteredPwpItems && filteredPwpItems?.length > 0 && (
-                                <div className="h-[calc(100vh-400px)] overflow-y-auto text-white no-scrollbar">
+                                <div className="max-h-[calc(100dvh-12rem)] min-h-48 overflow-y-auto overscroll-contain pr-2 text-white">
                                     <PronunciationList setSelectedItem={setSelectedItem} selectedItem={selectedItem} data={filteredPwpItems} isLoading={isLoadingPwp} />
                                 </div>
                             )}
@@ -98,7 +98,7 @@ return (
                         </div>
 
                         {/* Right Pane */}
-                        <div className="flex-1 p-4 -ml-3">
+                        <div className="min-w-0 flex-1 p-2 sm:p-4">
                             <div className='p-4 flex flex-col items-center justify-center' style={{
                                 fontFamily: "Lexend"
                             }}>
@@ -126,8 +126,8 @@ return (
                             </div>
 
                             {filteredPwpItems && filteredPwpItems.length > 0 && (
-                                <div className='max-auto max-w-[calc(100vw-50px)] overflow-x-hidden block lg:hidden'>
-                                    <div className="flex flex-row gap-4 overflow-y-auto scroll-smooth hide-scrollbar">
+                                <div className='max-w-full overflow-hidden block lg:hidden'>
+                                    <div className="flex flex-row gap-4 overflow-x-auto overflow-y-hidden scroll-smooth pb-2">
                                         <PronunciationList setSelectedItem={setSelectedItem} selectedItem={selectedItem} data={filteredPwpItems} isLoading={isLoadingPwp} />
                                     </div>
                                 </div>
