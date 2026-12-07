@@ -24,6 +24,7 @@ import { useGetAllFlashcards } from "@/services/generalApi/flashcards/mutation";
 import { Flashcard } from "@/types/interfaces";
 import { FLASHCARD_STORAGE_KEY } from "@/constants/localstorageKeys";
 import { useSubscriptionEntitlement } from "@/lib/subscription-gating/useSubscriptionEntitlement";
+import { useUser } from "@/contexts/UserContext";
 
 
 interface PreviewCardProps {
@@ -274,6 +275,9 @@ const DetailsCard: React.FC<DetailsCardProps> = ({
 
 const Flashcards = () => {
   const [nextCardLoading, setNextCardLoading] = useState(false);
+  const { userDetails } = useUser();
+  const learnerId: string = userDetails?.id || "";
+  const [restoredForLearner, setRestoredForLearner] = useState<string | null>(null);
   const pointsSession = useRef<string | null>(null);
   const startingPointsSession = useRef<Promise<string | null> | null>(null);
   const revealedPointsCards = useRef<Set<string>>(new Set());
@@ -416,15 +420,38 @@ const Flashcards = () => {
     setCurrentAudioIndex(0);
   }, [currentIndex]);
 
+  // Progress is strictly per authenticated learner. Never restore the legacy
+  // shared browser key, which could contain a different learner's last card.
+  // Wait until the learner and permitted deck are loaded before restoring.
   useEffect(() => {
-    const saved = localStorage.getItem(FLASHCARD_STORAGE_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      setCurrentIndex(parsed.currentIndex);
-      setStage(parsed.stage);
-      setIsFlipped(parsed.isFlipped);
+    if (!learnerId || flashcardsLoading || flashcardsData.length === 0) return;
+    const key = `${FLASHCARD_STORAGE_KEY}:${learnerId}`;
+    let index = 0;
+    let restoredStage: "preview" | "details" = "preview";
+    let flipped = false;
+    try {
+      const saved = localStorage.getItem(key);
+      if (saved) {
+        const parsed: unknown = JSON.parse(saved);
+        if (parsed && typeof parsed === "object") {
+          const state = parsed as { currentIndex?: unknown; stage?: unknown; isFlipped?: unknown };
+          if (Number.isInteger(state.currentIndex) &&
+              Number(state.currentIndex) >= 0 &&
+              Number(state.currentIndex) < flashcardsData.length) {
+            index = Number(state.currentIndex);
+            restoredStage = state.stage === "details" ? "details" : "preview";
+            flipped = restoredStage === "details" && state.isFlipped === true;
+          }
+        }
+      }
+    } catch {
+      // Malformed browser storage must not prevent a learner from studying.
     }
-  }, []);
+    setCurrentIndex(index);
+    setStage(restoredStage);
+    setIsFlipped(flipped);
+    setRestoredForLearner(learnerId);
+  }, [learnerId, flashcardsLoading, flashcardsData.length]);
 
   useEffect(() => {
     if (
@@ -439,11 +466,15 @@ const Flashcards = () => {
   }, [flashcardsLoading, flashcardsData.length, currentIndex]);
 
   useEffect(() => {
+    // Do not overwrite a previous saved position with the initial card while
+    // the learner's identity or deck is still loading.
+    if (!learnerId || restoredForLearner !== learnerId ||
+        flashcardsLoading || flashcardsData.length === 0) return;
     localStorage.setItem(
-      FLASHCARD_STORAGE_KEY,
+      `${FLASHCARD_STORAGE_KEY}:${learnerId}`,
       JSON.stringify({ currentIndex, stage, isFlipped })
     );
-  }, [currentIndex, stage, isFlipped]);
+  }, [learnerId, restoredForLearner, flashcardsLoading, flashcardsData.length, currentIndex, stage, isFlipped]);
 
 
   const card = flashcardsData[currentIndex];
@@ -466,6 +497,9 @@ const Flashcards = () => {
       void recordStudiedCard(card.id);
     }
     if (currentIndex + 1 === flashcardsData.length) {
+      // A completed deck starts at card one on the next visit, not Finish.
+      // Keep the final card visible behind the congratulations modal.
+      if (learnerId) localStorage.removeItem(`${FLASHCARD_STORAGE_KEY}:${learnerId}`);
       setShowConfetti(true);
       return setIsFinishModalOpen(true);
     }
@@ -488,6 +522,7 @@ const Flashcards = () => {
     studyTickets.current.clear();
     bothSidesViewed.current.clear();
     revealedPointsCards.current.clear();
+    if (learnerId) localStorage.removeItem(`${FLASHCARD_STORAGE_KEY}:${learnerId}`);
     setNextCardLoading(true);
     setTimeout(() => {
       setCurrentIndex(0);
