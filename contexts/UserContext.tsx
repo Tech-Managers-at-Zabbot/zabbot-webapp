@@ -7,6 +7,7 @@ import {
 } from "@/services/generalApi/userGoals/mutation";
 import React, { createContext, useContext, useEffect, useState } from "react";
 import Cookies from "js-cookie";
+import { useQueryClient } from "@tanstack/react-query";
 // import { useGetSingleUserData } from "@/services/generalApi/users/mutation";
 
 const UserContext = createContext<unknown | undefined | any>(undefined);
@@ -20,6 +21,7 @@ export const useUser = () => {
 };
 
 export const UserProvider = ({ children }: { children: React.ReactNode }) => {
+  const queryClient = useQueryClient();
   const [userDetails, setUserDetails] = useState({
     id: "",
     languageId: "",
@@ -65,6 +67,12 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
       { userId: userDetails.id, goalId, playbackTicket },
       {
         onSuccess: () => {
+          // The verified backend award is committed before this success callback.
+          // Refetch the visible points and leaderboard immediately, rather than
+          // waiting for their 60-second polling interval or a tab change.
+          void queryClient.invalidateQueries({ queryKey: ["my-points"] });
+          void queryClient.invalidateQueries({ queryKey: ["getUserLeaderboard"] });
+          void queryClient.invalidateQueries({ queryKey: ["leaderboard"] });
           onSuccess?.();
           void refetchGoals();
         },
