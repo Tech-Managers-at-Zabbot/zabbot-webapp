@@ -4,7 +4,7 @@ import { FiSearch } from 'react-icons/fi';
 import Head from "next/head";
 import Image from 'next/image';
 import { defaultDiacriticText } from './constants'
-import { useLogUserStreak } from '@/services/generalApi/users/mutation';
+import axiosInstance from '@/services/axiosInstance';
 
 const ListenWithOwe = () => {
     const [searchTerm, setSearchTerm] = useState('');
@@ -15,11 +15,11 @@ const ListenWithOwe = () => {
     const [inputText, setInputText] = useState("");
     const [diacriticText, setDiaCriticText] = useState(defaultDiacriticText);
 
-    const { mutate: logUserStreak } = useLogUserStreak();
     const [selectedVoice, setSelectedVoice] = useState("sade");
 
     const [audioUrl, setAudioUrl] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
+    const [pointsNotice, setPointsNotice] = useState<string | null>(null);
     const [hoveredHistoryItem, setHoveredHistoryItem] = useState<string | null>(null);
 
     useEffect(() => {
@@ -27,12 +27,7 @@ const ListenWithOwe = () => {
         setItems(customDiacriticText ? JSON.parse(customDiacriticText) : []);
     }, [diacriticText]);
 
-    useEffect(() => {
-        logUserStreak();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
-
-    useEffect(() => {
+useEffect(() => {
         if (selectedItem) {
             setInputText(selectedItem);
         }
@@ -81,52 +76,70 @@ const ListenWithOwe = () => {
     };
 
     const handleSpeak = async () => {
+        setPointsNotice(null);
         setLoading(true);
         setAudioUrl(null);
         try {
-            const res = await fetch("/api/speech", {
+            // Scoped to Òwe. Shared speech and other app TTS cannot earn Òwe points.
+            const res = await fetch("/api/owe/speech", {
                 method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
+                headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     text: useMarkedText && diacriticText ? diacriticText : inputText,
                     voice: selectedVoice,
                 }),
             });
-
             if (!res.ok) {
-                const errorText = await res.text();
-                console.error("Speech API error:", errorText);
+                console.error("Òwe SPEAK generation failed", res.status);
                 return;
             }
-
+            const receipt = res.headers.get("x-zabbot-owe-playback-receipt");
             const audioBlob = await res.blob();
             const url = URL.createObjectURL(audioBlob);
             setAudioUrl(url);
-
             const audio = new Audio(url);
-
-            audio.onplaying = () => {
-                setSpeaking(true);
-            };
-
-            // Listen for when audio finishes
+            audio.onplaying = () => setSpeaking(true);
             audio.onended = () => {
                 setSpeaking(false);
+                // Keep generated audio URL valid for the existing Download button.
+                // Award only after actual browser playback completed.
+                // The backend checks the signed, time-limited and unique
+                // server-issued receipt. Never send a claimed click count.
+                if (receipt) {
+                    const [eventId, timestamp, signature] = receipt.split(".");
+                    if (eventId && timestamp && signature) {
+                        // Safe retry: server-side event UUID uniqueness prevents
+                        // awarding twice if the first response was lost.
+                        void (async () => {
+                            for (let attempt = 0; attempt < 2; attempt++) {
+                                try {
+                                    await axiosInstance.post(
+                                        "/lessons/leaderboard/owe-speech-attestation",
+                                        { eventId, timestamp: Number(timestamp) },
+                                        { headers: { "x-zabbot-owe-attestation": signature } },
+                                    );
+                                    return;
+                                } catch (error) {
+                                    console.error("Òwe completed listening credit failed", error);
+                                }
+                            }
+                            setPointsNotice("Listening finished, but your points could not be confirmed. Please try another SPEAK.");
+                        })();
+                    }
+                } else if (process.env.NEXT_PUBLIC_ZABBOT_MY_POINTS_V1_ENABLED === "true") {
+                    setPointsNotice("Listening finished, but points tracking is temporarily unavailable.");
+                }
             };
-
-            // Optional: handle loading errors
-            audio.onerror = (err) => {
-                console.error('Audio playback error:', err);
+            audio.onerror = error => {
+                console.error("Òwe audio playback failed", error);
                 setSpeaking(false);
+                setAudioUrl(null);
+                URL.revokeObjectURL(url);
             };
-
-            audio.play();
-
-            setSpeaking(false);
+            await audio.play();
         } catch (error) {
-            console.error("Speak error:", error);
+            console.error("Òwe SPEAK failed", error);
+            setSpeaking(false);
         } finally {
             setLoading(false);
         }
@@ -281,6 +294,9 @@ const ListenWithOwe = () => {
                                         >
                                             {speaking ? 'Listening...' : 'Speak'}
                                         </button>
+                                        {pointsNotice && (
+                                            <p role="status" className="mt-2 max-w-sm text-sm text-amber-200">{pointsNotice}</p>
+                                        )}
                                     </div>
                                 </div>
                                 <div className='flex justify-between items-center mt-4 text-white'>
