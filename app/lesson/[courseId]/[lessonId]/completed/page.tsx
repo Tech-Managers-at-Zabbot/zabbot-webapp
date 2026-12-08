@@ -4,7 +4,7 @@ import { CustomSpinner } from "@/components/CustomSpinner";
 import InAppButton from "@/components/InAppButton";
 import LessonConclusionComponent from "@/components/lessons/LessonConclusionComponent";
 import { useRouter, useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef, useLayoutEffect } from "react";
 import { FaArrowLeft } from "react-icons/fa6";
 import { Modal } from "@/components/general/Modal";
 import { useLoading } from "@/contexts/LoadingProvider";
@@ -18,6 +18,7 @@ import CompletionLoader from "@/components/loadingComponent/CompletedPageLoader"
 // import { QUIZ_RESULTS_KEY } from "@/constants/localstorageKeys";
 import { useCreateUserLesson, useDeleteUserLesson, useGetUserLessons } from "@/services/generalApi/lessons/mutation";
 import { useUser } from "@/contexts/UserContext";
+import { learnerLessonKey, restoreQuizResults } from "@/lib/lessons/learnerProgressStorage";
 
 
 function getQuizStats(results: { isCorrect: boolean; scoreEarned: number }[]) {
@@ -28,18 +29,25 @@ function getQuizStats(results: { isCorrect: boolean; scoreEarned: number }[]) {
   return { totalScore, percentage };
 }
 const Page = () => {
-  const { lesson, quizSuccessPercentage } = useLessonContext();
+  const { lesson, quizzes, isLoading: lessonLoading, quizSuccessPercentage } = useLessonContext();
   const { userDetails } = useUser();
   const { mutate: createUserLesson } = useCreateUserLesson();
   const { mutate: deleteUserLesson } = useDeleteUserLesson();
-  const { data: userLessonsData } = useGetUserLessons();
+  const { data: userLessonsData, isLoading: userLessonsLoading, isFetching: userLessonsFetching } = useGetUserLessons();
   const { width = 0, height = 0 } = useWindowSize();
   const [showConfetti, setShowConfetti] = useState(false);
 
   const router = useRouter();
   const params = useParams();
   const { courseId, lessonId } = params;
-  const QUIZ_RESULTS_KEY = `quiz_results_${lessonId}`;
+  const learnerId: string = userDetails?.id || "";
+  const QUIZ_RESULTS_KEY = learnerLessonKey("quiz_results", learnerId, lessonId);
+  const activeKey = useRef(QUIZ_RESULTS_KEY);
+  const storedFor = useRef("");
+  useLayoutEffect(() => {
+    activeKey.current = QUIZ_RESULTS_KEY;
+    return () => { activeKey.current = ""; };
+  }, [QUIZ_RESULTS_KEY]);
 
   const [navigationLoading, setNavigationLoading] = useState(false);
   const { setLoading } = useLoading();
@@ -59,12 +67,16 @@ const Page = () => {
     router.push("/user-dashboard");
   };
 
-  const savedQuizResults = localStorage.getItem(QUIZ_RESULTS_KEY);
-  const parsedQuizResults = savedQuizResults ? JSON.parse(savedQuizResults) : [];
+  const ready = !!QUIZ_RESULTS_KEY && !lessonLoading && lesson?.id === lessonId;
+  const savedQuizResults = ready && typeof window !== "undefined" ? localStorage.getItem(QUIZ_RESULTS_KEY) : null;
+  const parsedQuizResults = restoreQuizResults(savedQuizResults, quizzes.map(q => q.id));
   const quizStats = getQuizStats(parsedQuizResults);
 
   useEffect(() => {
-    if (!savedQuizResults) return;
+    if (!ready || !savedQuizResults || !parsedQuizResults.length || !userDetails?.languageId ||
+        userLessonsLoading || userLessonsFetching || !userLessonsData ||
+        activeKey.current !== QUIZ_RESULTS_KEY || storedFor.current === QUIZ_RESULTS_KEY) return;
+    storedFor.current = QUIZ_RESULTS_KEY;
 
     const handleStoreUserLessonData = (savedQuizResults: string) => {
       console.log("savedQuizResults", savedQuizResults);
@@ -93,7 +105,9 @@ const Page = () => {
       if (existingLesson) {
         deleteUserLesson(
           { userId: userDetails.id, lessonId: existingLesson.lessonId },
-          { onSuccess: () => createUserLesson(lessonPayload) },
+          { onSuccess: () => {
+            if (activeKey.current === QUIZ_RESULTS_KEY) createUserLesson(lessonPayload);
+          } },
         );
       } else {
         createUserLesson(lessonPayload);
@@ -102,7 +116,7 @@ const Page = () => {
 
     handleStoreUserLessonData(savedQuizResults);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [ready, QUIZ_RESULTS_KEY, savedQuizResults, userLessonsData, userLessonsLoading, userLessonsFetching, userDetails?.languageId]);
 
   function formatOrdinal(rank?: number | null) {
     if (!rank || !Number.isFinite(rank)) return "--";
@@ -128,7 +142,7 @@ const Page = () => {
     setShowConfetti(true);
   }, []);
 
-  if (leaderboardLoading) return <CompletionLoader />;
+  if (leaderboardLoading || !ready) return <CompletionLoader />;
 
   return (
     <div
@@ -236,7 +250,7 @@ const Page = () => {
           background="#EB5017"
           onClick={() => {
             setNavigationLoading(true);
-            localStorage.removeItem(QUIZ_RESULTS_KEY);
+            if (activeKey.current === QUIZ_RESULTS_KEY && QUIZ_RESULTS_KEY) localStorage.removeItem(QUIZ_RESULTS_KEY);
             router.push(`/lesson/${courseId}`);
           }}
           disabled={navigationLoading}
