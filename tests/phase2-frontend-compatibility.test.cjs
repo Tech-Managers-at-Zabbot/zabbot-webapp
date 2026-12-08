@@ -533,3 +533,46 @@ test("QZ-001: provider and completion page share learner scoping and reject stal
   assert.match(context, /if \(!ready \|\| !hasProgressInteraction/);
   assert.match(completion, /if \(activeKey\.current === QUIZ_RESULTS_KEY\) createUserLesson/);
 });
+
+test("billing cancellation display preserves payment history and prevents repeat cancellation", () => {
+  const page = fs.readFileSync(path.join(root, "app/user-settings/page.tsx"), "utf8");
+  assert.match(page, /subscriptionListing\?\.data\?\.status === "cancelling"/);
+  assert.match(page, /CANCELLING — Access until/);
+  assert.match(page, /Number\.isFinite\(accessEnd\.getTime\(\)\)/);
+  assert.match(page, /confirmSubCancellation &&\s*!isCancelling/);
+  assert.match(page, /const showCancellationButton = .*&& !isCancelling;/);
+  assert.match(page, /status: item\.status/);
+  for (const [card, original] of [["Annual", "Renews once a year."], ["Monthly", "Pause, Stop or Change plan anytime."]]) {
+    const source = fs.readFileSync(path.join(root, "components/userProfile/paymentHistory", card + "SubscriptionCard.tsx"), "utf8");
+    assert.ok(source.includes('cancellationMessage ?? "' + original + '"'));
+    assert.ok(page.includes("<Subscription" + card + " cancellationMessage={cancellationMessage} />"));
+  }
+});
+
+test("confirmed cancellation updates only matching cached subscription and refreshes both billing queries", async () => {
+  let options;
+  let cache = { status: "success", data: { id: "sub-a", status: "active", endDate: "2027-12-07T21:13:36Z" } };
+  const invalidated = [];
+  const hook = loadTS("services/payment/transactions/tanstack.ts", {
+    "./api": {},
+    "@tanstack/react-query": {
+      useMutation: o => { options = o; return o; },
+      useQueryClient: () => ({
+        setQueryData: (key, updater) => {
+          assert.deepEqual(key, ["getUserSubscriptionListing"]);
+          cache = updater(cache);
+        },
+        invalidateQueries: async ({ queryKey }) => { invalidated.push(queryKey[0]); },
+      }),
+    },
+  });
+  hook.useUserSubscriptionCancellation();
+  await options.onSuccess({ data: { subscriptionId: "sub-b", cancelledImmediately: false } }, "sub-b");
+  assert.equal(cache.data.status, "active");
+  await options.onSuccess({ data: { subscriptionId: "sub-a", cancelledImmediately: true } }, "sub-a");
+  assert.equal(cache.data.status, "active");
+  await options.onSuccess({ data: { subscriptionId: "sub-a", cancelledImmediately: false } }, "sub-a");
+  assert.equal(cache.data.status, "cancelling");
+  assert.equal(cache.data.endDate, "2027-12-07T21:13:36Z");
+  assert.deepEqual(invalidated.slice(-2), ["getUserSubscriptionListing", "getUserPaymentHistory"]);
+});

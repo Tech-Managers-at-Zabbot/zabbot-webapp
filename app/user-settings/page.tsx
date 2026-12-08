@@ -66,10 +66,22 @@ const UserSettings = () => {
 
   const openSubscriptionModal = () => setSubScriptionModalOpen(true);
 
+  const isCancelling = subscriptionListing?.data?.status === "cancelling";
+  const endDate = subscriptionListing?.data?.endDate;
+  const accessEnd = typeof endDate === "string" ? new Date(endDate) : null;
+  const cancellationMessage = isCancelling
+    ? accessEnd && Number.isFinite(accessEnd.getTime())
+      ? `CANCELLING — Access until ${accessEnd.toLocaleDateString("en-US", {
+          month: "long", day: "numeric", year: "numeric", timeZone: "UTC",
+        })}. Your subscription will not renew.`
+      : "CANCELLING — Access until the end of your current subscription period. Your subscription will not renew."
+    : undefined;
+
   const handleSubscriptionCancellation = () => {
     if (
       subscriptionListing?.data?.id &&
       confirmSubCancellation &&
+      !isCancelling &&
       !subscriptionCancellationLoading
     ) {
       subscriptionCancellation(subscriptionListing?.data?.id, {
@@ -78,7 +90,7 @@ const UserSettings = () => {
     }
   }
 
-  const showCancellationButton = currentPlan !== "no-subscription" && currentPlan !== "lifetime";
+  const showCancellationButton = currentPlan !== "no-subscription" && currentPlan !== "lifetime" && !isCancelling;
 
   const columns = [
     {
@@ -255,12 +267,12 @@ const UserSettings = () => {
                 )}
                 {currentPlan === "monthly" && (
                   <div>
-                    <SubscriptionMonthly />
+                    <SubscriptionMonthly cancellationMessage={cancellationMessage} />
                   </div>
                 )}
                 {currentPlan === "annual" && (
                   <div>
-                    <SubscriptionAnnual />
+                    <SubscriptionAnnual cancellationMessage={cancellationMessage} />
                   </div>
                 )}
                 {currentPlan === "lifetime" && (
