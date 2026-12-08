@@ -6,6 +6,9 @@ import React, {
   useEffect,
   useState,
   useCallback,
+  useLayoutEffect,
+  useRef,
+  useMemo,
 } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -13,6 +16,7 @@ import {
   getUserCourse,
 } from "@/services/generalApi/lessons/api";
 import { useUser } from "./UserContext";
+import { learnerLessonKey, parseStoredJson, restoreLessonPosition, restoreQuizResults, ownsStoredCourse } from "@/lib/lessons/learnerProgressStorage";
 import {
   useCreateUserCourse,
   useUpdateUserCourse,
@@ -177,6 +181,23 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
   const [quizSuccessPercentage, setQuizSuccessPercentage] = useState(0);
 
   const { userDetails } = useUser();
+  const learnerId: string = userDetails?.id || "";
+  const languageId: string = userDetails?.languageId || "";
+  const scope = learnerLessonKey("lesson_progress", learnerId, lessonId);
+  const activeScope = useRef(scope);
+  const scopeToken = useMemo(() => ({}), [scope]);
+  const activeToken = useRef(scopeToken);
+  const [loadedScope, setLoadedScope] = useState("");
+  const [failedScope, setFailedScope] = useState("");
+  const [courseScope, setCourseScope] = useState("");
+  const [hasProgressInteraction, setHasProgressInteraction] = useState(false);
+  const ready = !!scope && loadedScope === scope;
+  // Invalidate pending callbacks before passive effects can save the old learner state.
+  useLayoutEffect(() => {
+    activeScope.current = scope;
+    activeToken.current = scopeToken;
+    return () => { activeScope.current = ""; };
+  }, [scope, scopeToken]);
 
   // Quiz-related state
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
@@ -185,98 +206,94 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
   const [quizResults, setQuizResults] = useState<QuizResult[]>([]);
 
   // Local Storage Keys
-  const LESSON_PROGRESS_KEY = `lesson_progress_${lessonId}`;
-  const USER_COURSE_KEY = `user_course_${courseId}`;
-  const QUIZ_RESULTS_KEY = `quiz_results_${lessonId}`;
+  const LESSON_PROGRESS_KEY = scope;
+  const USER_COURSE_KEY = learnerLessonKey("user_course", learnerId, courseId);
+  const QUIZ_RESULTS_KEY = learnerLessonKey("quiz_results", learnerId, lessonId);
 
-  // Load lesson data and user progress
-  const loadLessonData = useCallback(async () => {
-    try {
-      setIsLoading(true);
-
-      const response = await getLessonWithContents(lessonId);
-      const data = response?.data;
-      setLesson(data.lesson);
-      setContents(data.contents);
-      setLessonQuizzes(data.lessonQuizzes);
-      setQuizzes(data.lessonQuizzes || []);
-
-      // Load saved progress from localStorage
-      const savedProgress = localStorage.getItem(LESSON_PROGRESS_KEY);
-      if (savedProgress) {
-        const { contentIndex, quizIndex, step } = JSON.parse(savedProgress);
-        setCurrentContentIndex(
-          Math.min(contentIndex, data.contents.length - 1),
-        );
-        if (quizIndex !== undefined) {
-          setCurrentQuizIndex(
-            Math.min(quizIndex, (data.lessonQuizzes || []).length - 1),
-          );
-        }
-        if (step) {
-          setCurrentStep(step);
-        }
-      } else {
-        // If no saved progress, start at intro state
-        setCurrentContentIndex(-1);
-        setCurrentQuizIndex(-1);
-        setCurrentStep("intro");
-      }
-
-      // Load saved quiz results
-      const savedQuizResults = localStorage.getItem(QUIZ_RESULTS_KEY);
-      if (savedQuizResults) {
-        setQuizResults(JSON.parse(savedQuizResults));
-      }
-
-    } catch (error) {
-      console.error("Error loading lesson data:", error);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [lessonId, LESSON_PROGRESS_KEY, QUIZ_RESULTS_KEY]);
-
-  // Load or create user course
-  const loadOrCreateUserCourse = useCallback(async () => {
-    if (!userDetails?.languageId) return;
-    try {
-      localStorage.removeItem(USER_COURSE_KEY);
-      let userCourse;
-
+  // Restore only after identity is available. Never use unowned legacy keys.
+  useEffect(() => {
+    let cancelled = false;
+    setLoadedScope("");
+    setFailedScope("");
+    setCourseScope("");
+    setHasProgressInteraction(false);
+    setLesson(null);
+    setContents([]);
+    setLessonQuizzes([]);
+    setQuizzes([]);
+    setCurrentContentIndex(-1);
+    setCurrentQuizIndex(-1);
+    setCurrentStep("intro");
+    setQuizResults([]);
+    setUserCourse(null);
+    setTotalScore(0);
+    setCurrentLessonScore(0);
+    setQuizSuccessPercentage(0);
+    setIsLoading(true);
+    if (!scope || !USER_COURSE_KEY || !QUIZ_RESULTS_KEY) return;
+    const current = () => !cancelled && activeScope.current === scope && activeToken.current === scopeToken;
+    const load = async () => {
       try {
-        const response = await getUserCourse(
-          userDetails.languageId,
-          courseId,
-          lessonId,
-        );
-        userCourse = response.data;
-      } catch (error: any) {
-        if (error.response && error.response.status === 404) {
-          const userCourseDetailsInfo = {
-            lastLessonId: lessonId,
-            lastContentId: null,
-          };
-
-          const createResponse = await addUserCourse({
-            languageId: userDetails.languageId,
-            courseId: courseId,
-            userCourseData: userCourseDetailsInfo,
-          });
-
-          userCourse = createResponse?.data;
-        } else {
-          throw error;
+        const response = await getLessonWithContents(lessonId);
+        if (!current()) return;
+        const data = response?.data;
+        const nextContents: Content[] = data.contents || [];
+        const nextQuizzes: Quiz[] = data.lessonQuizzes || [];
+        setLesson(data.lesson);
+        setContents(nextContents);
+        setLessonQuizzes(nextQuizzes);
+        setQuizzes(nextQuizzes);
+        const position = restoreLessonPosition(localStorage.getItem(LESSON_PROGRESS_KEY),
+          nextContents.length, nextQuizzes.length, nextContents.map(c => c.id));
+        setCurrentContentIndex(position.contentIndex);
+        setCurrentQuizIndex(position.quizIndex);
+        setCurrentStep(position.step);
+        setQuizResults(restoreQuizResults(localStorage.getItem(QUIZ_RESULTS_KEY), nextQuizzes.map(q => q.id)));
+        setLoadedScope(scope);
+      } catch (error) {
+        if (current()) {
+          setFailedScope(scope);
+          console.error("Error loading lesson data:", error);
         }
+      } finally {
+        if (current()) setIsLoading(false);
       }
+    };
+    void load();
+    return () => { cancelled = true; };
+  }, [scope, lessonId, LESSON_PROGRESS_KEY, QUIZ_RESULTS_KEY, USER_COURSE_KEY]);
 
-      if (userCourse) {
-        setUserCourse(userCourse);
-        localStorage.setItem(USER_COURSE_KEY, JSON.stringify(userCourse));
+  // Course state remains backend-owned; reject mismatched identity and stale responses.
+  useEffect(() => {
+    if (!ready || !languageId || !USER_COURSE_KEY) return;
+    let cancelled = false;
+    const current = () => !cancelled && activeScope.current === scope && activeToken.current === scopeToken;
+    const load = async () => {
+      try {
+        let record;
+        try {
+          const response = await getUserCourse(languageId, courseId, lessonId);
+          record = response.data;
+        } catch (error: any) {
+          if (!current()) return;
+          if (error.response?.status !== 404) throw error;
+          const response = await addUserCourse({
+            languageId, courseId,
+            userCourseData: { lastLessonId: lessonId, lastContentId: null },
+          });
+          record = response?.data;
+        }
+        if (!current() || !ownsStoredCourse(record, learnerId, courseId)) return;
+        setUserCourse(record);
+        localStorage.setItem(USER_COURSE_KEY, JSON.stringify(record));
+        setCourseScope(scope);
+      } catch (error) {
+        if (current()) console.error("Error in loadOrCreateUserCourse:", error);
       }
-    } catch (error) {
-      console.error("Error in loadOrCreateUserCourse:", error);
-    }
-  }, [userDetails?.languageId, courseId, lessonId, USER_COURSE_KEY, addUserCourse]);
+    };
+    void load();
+    return () => { cancelled = true; };
+  }, [ready, scope, learnerId, languageId, courseId, lessonId, USER_COURSE_KEY, addUserCourse]);
 
   const saveProgress = useCallback(
     async (
@@ -285,7 +302,10 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
       step: LessonStep,
       contentId?: string,
       sendToBackend: boolean = false,
+      fromAutoSave: boolean = false,
     ) => {
+      if (!ready || (activeScope.current !== scope || activeToken.current !== scopeToken)) return;
+      if (!fromAutoSave) setHasProgressInteraction(true);
       const progressData = {
         contentIndex,
         quizIndex,
@@ -296,7 +316,7 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
 
       localStorage.setItem(LESSON_PROGRESS_KEY, JSON.stringify(progressData));
 
-      if (userCourse && contentId) {
+      if ((!fromAutoSave || hasProgressInteraction) && courseScope === scope && userCourse && ownsStoredCourse(userCourse, learnerId, courseId) && contentId) {
         const totalItems = contents.length + quizzes.length;
         const completedItems =
           Math.max(0, contentIndex + 1) + Math.max(0, quizIndex + 1);
@@ -343,7 +363,9 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
               },
             },
             {
-              onSuccess: () => localStorage.removeItem(USER_COURSE_KEY),
+              onSuccess: () => {
+                if (activeScope.current === scope && activeToken.current === scopeToken) localStorage.removeItem(USER_COURSE_KEY);
+              },
               onError: (error: any) => {
                 console.log("failedCompletion", error);
               },
@@ -352,11 +374,12 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
         }
       }
     },
-    [LESSON_PROGRESS_KEY, userCourse, contents.length, quizzes.length, lessonId, USER_COURSE_KEY, userCourseUpdate, userDetails.languageId, courseId],
+    [ready, scope, scopeToken, courseScope, learnerId, hasProgressInteraction, LESSON_PROGRESS_KEY, userCourse, contents.length, quizzes.length, lessonId, USER_COURSE_KEY, userCourseUpdate, userDetails.languageId, courseId],
   );
 
   // Content Actions
   const nextContent = useCallback(() => {
+    if (!ready || activeScope.current !== scope || activeToken.current !== scopeToken) return;
     if (currentContentIndex < contents.length - 1) {
       const newIndex = currentContentIndex + 1;
       setCurrentContentIndex(newIndex);
@@ -385,6 +408,7 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
   ]);
 
   const previousContent = useCallback(() => {
+    if (!ready || activeScope.current !== scope || activeToken.current !== scopeToken) return;
     if (currentContentIndex > 0) {
       const newIndex = currentContentIndex - 1;
       setCurrentContentIndex(newIndex);
@@ -400,6 +424,7 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
 
   const goToContent = useCallback(
     (index: number) => {
+      if (!ready || activeScope.current !== scope || activeToken.current !== scopeToken) return;
       if (index >= 0 && index < contents.length) {
         setCurrentContentIndex(index);
         setCurrentStep("content");
@@ -410,6 +435,7 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
   );
 
   const startLesson = useCallback(() => {
+    if (!ready || activeScope.current !== scope || activeToken.current !== scopeToken) return;
     setCurrentContentIndex(0);
     setCurrentStep("content");
     if (contents.length > 0) {
@@ -419,6 +445,7 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
 
   // Quiz Actions
   const nextQuiz = useCallback(() => {
+    if (!ready || activeScope.current !== scope || activeToken.current !== scopeToken) return;
     const isLast = currentQuizIndex >= quizzes.length - 1;
 
     if (!isLast) {
@@ -435,6 +462,7 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
   }, [currentQuizIndex, currentContentIndex, quizzes.length, saveProgress]);
 
   const previousQuiz = useCallback(() => {
+    if (!ready || activeScope.current !== scope || activeToken.current !== scopeToken) return;
     if (currentQuizIndex > 0) {
       const newIndex = currentQuizIndex - 1;
       setCurrentQuizIndex(newIndex);
@@ -449,6 +477,7 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
 
   const goToQuiz = useCallback(
     (index: number) => {
+      if (!ready || activeScope.current !== scope || activeToken.current !== scopeToken) return;
       if (index >= 0 && index < quizzes.length) {
         setCurrentQuizIndex(index);
         setCurrentStep("quiz");
@@ -459,6 +488,7 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
   );
 
   const startQuizPhase = useCallback(() => {
+    if (!ready || activeScope.current !== scope || activeToken.current !== scopeToken) return;
     if (quizzes.length > 0) {
       setCurrentQuizIndex(0);
       setCurrentStep("quiz");
@@ -479,6 +509,7 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
       attemptNumber: number,
       scoreEarned: number,
     ) => {
+      if (!ready || (activeScope.current !== scope || activeToken.current !== scopeToken)) return;
       const quizResult: QuizResult = {
         quizId,
         userAnswer,
@@ -490,12 +521,13 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
 
       // Keep in state AND localStorage for session persistence
       setQuizResults((prev) => {
+        if (activeScope.current !== scope || activeToken.current !== scopeToken) return prev;
         const updated = [
           ...prev.filter((r) => r.quizId !== quizId),
           quizResult,
         ];
         // KEEP THIS - needed for page navigation
-        localStorage.setItem(QUIZ_RESULTS_KEY, JSON.stringify(updated));
+        if (activeScope.current === scope && activeToken.current === scopeToken) localStorage.setItem(QUIZ_RESULTS_KEY, JSON.stringify(updated));
         return updated;
       });
 
@@ -521,10 +553,11 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
         });
       }
     },
-    [updateLeaderboard, QUIZ_RESULTS_KEY],
+    [ready, scope, scopeToken, updateLeaderboard, QUIZ_RESULTS_KEY],
   );
 
   const completeQuizPhase = useCallback(() => {
+    if (!ready || activeScope.current !== scope || activeToken.current !== scopeToken) return;
     setCurrentStep("completed");
     saveProgress(currentContentIndex, currentQuizIndex, "completed");
     completeLesson();
@@ -535,9 +568,10 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
   }, [nextContent]);
 
   const completeLesson = useCallback(async () => {
+    if (!ready || (activeScope.current !== scope || activeToken.current !== scopeToken)) return;
     setCurrentStep("completed");
 
-    if (userCourse) {
+    if (courseScope === scope && userCourse && ownsStoredCourse(userCourse, learnerId, courseId)) {
       const completedUserCourse = {
         ...userCourse,
         isCompleted: true,
@@ -565,6 +599,7 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
       );
     }
   }, [
+    ready, scope, scopeToken, courseScope, learnerId, courseId,
     userCourse,
     saveProgress,
     contents,
@@ -574,25 +609,13 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
   ]);
 
   const navigateToCompletion = useCallback(async () => {
+    if (!ready || activeScope.current !== scope || activeToken.current !== scopeToken) return;
     router.push(`/lesson/${courseId}/${lessonId}/completed`);
-  }, [router, courseId, lessonId]);
-
-  // Load data on mount
-  useEffect(() => {
-    if (lessonId) {
-      loadLessonData();
-    }
-  }, [lessonId, loadLessonData]);
-
-  // Load or create user course once user identity is available
-  useEffect(() => {
-    if (lessonId && userDetails?.languageId) {
-      loadOrCreateUserCourse();
-    }
-  }, [lessonId, userDetails?.languageId, loadOrCreateUserCourse]);
+  }, [router, courseId, lessonId, ready, scope, scopeToken]);
 
   // Auto-save progress when content or quiz changes
   useEffect(() => {
+    if (!ready || (activeScope.current !== scope || activeToken.current !== scopeToken)) return;
     if (
       currentStep === "content" &&
       contents.length > 0 &&
@@ -605,6 +628,8 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
           currentQuizIndex,
           "content",
           currentContent.id,
+          false,
+          true,
         );
       }
     } else if (
@@ -612,9 +637,10 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
       quizzes.length > 0 &&
       currentQuizIndex >= 0
     ) {
-      saveProgress(currentContentIndex, currentQuizIndex, "quiz");
+      saveProgress(currentContentIndex, currentQuizIndex, "quiz", undefined, false, true);
     }
   }, [
+    ready, scope, scopeToken,
     currentContentIndex,
     currentQuizIndex,
     currentStep,
@@ -662,20 +688,20 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
   const isLastQuiz = currentQuizIndex === quizzes.length - 1;
 
   const value: LessonContextType = {
-    lesson,
-    contents,
-    lessonQuizzes,
-    currentContentIndex,
-    currentContent,
-    userCourse,
-    isLoading,
+    lesson: ready ? lesson : null,
+    contents: ready ? contents : [],
+    lessonQuizzes: ready ? lessonQuizzes : [],
+    currentContentIndex: ready ? currentContentIndex : -1,
+    currentContent: ready ? currentContent : null,
+    userCourse: ready && courseScope === scope ? userCourse : null,
+    isLoading: !!lessonId && (!scope || (!ready && failedScope !== scope) || isLoading),
 
     // Quiz-related state
-    quizzes,
-    currentQuizIndex,
-    currentQuiz,
-    currentStep,
-    quizResults,
+    quizzes: ready ? quizzes : [],
+    currentQuizIndex: ready ? currentQuizIndex : -1,
+    currentQuiz: ready ? currentQuiz : null,
+    currentStep: ready ? currentStep : "intro",
+    quizResults: ready ? quizResults : [],
 
     // Content actions
     startLesson,
@@ -695,21 +721,23 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
     completeQuizPhase,
 
     // Progress
-    progressPercentage,
-    isFirstContent,
-    isLastContent,
-    isFirstQuiz,
-    isLastQuiz,
-    totalScore,
-    currentLessonScore,
-    quizSuccessPercentage,
+    progressPercentage: ready ? progressPercentage : 0,
+    isFirstContent: ready && isFirstContent,
+    isLastContent: ready && isLastContent,
+    isFirstQuiz: ready && isFirstQuiz,
+    isLastQuiz: ready && isLastQuiz,
+    totalScore: ready ? totalScore : 0,
+    currentLessonScore: ready ? currentLessonScore : 0,
+    quizSuccessPercentage: ready ? quizSuccessPercentage : 0,
   };
 
   useEffect(() => {
+    if (!ready || !hasProgressInteraction || courseScope !== scope || !languageId || !USER_COURSE_KEY) return;
     const syncCourse = () => {
+      if ((activeScope.current !== scope || activeToken.current !== scopeToken)) return;
       const storedUserCourse = localStorage.getItem(USER_COURSE_KEY);
-      if (storedUserCourse) {
-        const parsed = JSON.parse(storedUserCourse);
+      const parsed = parseStoredJson(storedUserCourse) as UserCourse | null;
+      if (parsed && ownsStoredCourse(parsed, learnerId, courseId) && parsed.lastLessonId === lessonId && currentStep !== "intro") {
         const currentContent =
           currentContentIndex >= 0
             ? contents[currentContentIndex] || null
@@ -757,6 +785,7 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
       window.removeEventListener("focus", syncCourse);
     };
   }, [
+    ready, scope, scopeToken, courseScope, learnerId, languageId, USER_COURSE_KEY, hasProgressInteraction,
     userCourseUpdate,
     userDetails.languageId,
     courseId,
