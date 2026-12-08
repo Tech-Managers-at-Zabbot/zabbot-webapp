@@ -8,6 +8,7 @@ import React, {
   useCallback,
   useLayoutEffect,
   useRef,
+  useMemo,
 } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -184,14 +185,19 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
   const languageId: string = userDetails?.languageId || "";
   const scope = learnerLessonKey("lesson_progress", learnerId, lessonId);
   const activeScope = useRef(scope);
+  const scopeToken = useMemo(() => ({}), [scope]);
+  const activeToken = useRef(scopeToken);
   const [loadedScope, setLoadedScope] = useState("");
+  const [failedScope, setFailedScope] = useState("");
   const [courseScope, setCourseScope] = useState("");
+  const [hasProgressInteraction, setHasProgressInteraction] = useState(false);
   const ready = !!scope && loadedScope === scope;
   // Invalidate pending callbacks before passive effects can save the old learner state.
   useLayoutEffect(() => {
     activeScope.current = scope;
+    activeToken.current = scopeToken;
     return () => { activeScope.current = ""; };
-  }, [scope]);
+  }, [scope, scopeToken]);
 
   // Quiz-related state
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
@@ -208,7 +214,9 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
   useEffect(() => {
     let cancelled = false;
     setLoadedScope("");
+    setFailedScope("");
     setCourseScope("");
+    setHasProgressInteraction(false);
     setLesson(null);
     setContents([]);
     setLessonQuizzes([]);
@@ -223,7 +231,7 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
     setQuizSuccessPercentage(0);
     setIsLoading(true);
     if (!scope || !USER_COURSE_KEY || !QUIZ_RESULTS_KEY) return;
-    const current = () => !cancelled && activeScope.current === scope;
+    const current = () => !cancelled && activeScope.current === scope && activeToken.current === scopeToken;
     const load = async () => {
       try {
         const response = await getLessonWithContents(lessonId);
@@ -243,7 +251,10 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
         setQuizResults(restoreQuizResults(localStorage.getItem(QUIZ_RESULTS_KEY), nextQuizzes.map(q => q.id)));
         setLoadedScope(scope);
       } catch (error) {
-        if (current()) console.error("Error loading lesson data:", error);
+        if (current()) {
+          setFailedScope(scope);
+          console.error("Error loading lesson data:", error);
+        }
       } finally {
         if (current()) setIsLoading(false);
       }
@@ -256,7 +267,7 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
   useEffect(() => {
     if (!ready || !languageId || !USER_COURSE_KEY) return;
     let cancelled = false;
-    const current = () => !cancelled && activeScope.current === scope;
+    const current = () => !cancelled && activeScope.current === scope && activeToken.current === scopeToken;
     const load = async () => {
       try {
         let record;
@@ -291,8 +302,10 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
       step: LessonStep,
       contentId?: string,
       sendToBackend: boolean = false,
+      fromAutoSave: boolean = false,
     ) => {
-      if (!ready || activeScope.current !== scope) return;
+      if (!ready || (activeScope.current !== scope || activeToken.current !== scopeToken)) return;
+      if (!fromAutoSave) setHasProgressInteraction(true);
       const progressData = {
         contentIndex,
         quizIndex,
@@ -303,7 +316,7 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
 
       localStorage.setItem(LESSON_PROGRESS_KEY, JSON.stringify(progressData));
 
-      if (courseScope === scope && userCourse && ownsStoredCourse(userCourse, learnerId, courseId) && contentId) {
+      if ((!fromAutoSave || hasProgressInteraction) && courseScope === scope && userCourse && ownsStoredCourse(userCourse, learnerId, courseId) && contentId) {
         const totalItems = contents.length + quizzes.length;
         const completedItems =
           Math.max(0, contentIndex + 1) + Math.max(0, quizIndex + 1);
@@ -351,7 +364,7 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
             },
             {
               onSuccess: () => {
-                if (activeScope.current === scope) localStorage.removeItem(USER_COURSE_KEY);
+                if (activeScope.current === scope && activeToken.current === scopeToken) localStorage.removeItem(USER_COURSE_KEY);
               },
               onError: (error: any) => {
                 console.log("failedCompletion", error);
@@ -361,11 +374,12 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
         }
       }
     },
-    [ready, scope, courseScope, learnerId, LESSON_PROGRESS_KEY, userCourse, contents.length, quizzes.length, lessonId, USER_COURSE_KEY, userCourseUpdate, userDetails.languageId, courseId],
+    [ready, scope, scopeToken, courseScope, learnerId, hasProgressInteraction, LESSON_PROGRESS_KEY, userCourse, contents.length, quizzes.length, lessonId, USER_COURSE_KEY, userCourseUpdate, userDetails.languageId, courseId],
   );
 
   // Content Actions
   const nextContent = useCallback(() => {
+    if (!ready || activeScope.current !== scope || activeToken.current !== scopeToken) return;
     if (currentContentIndex < contents.length - 1) {
       const newIndex = currentContentIndex + 1;
       setCurrentContentIndex(newIndex);
@@ -394,6 +408,7 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
   ]);
 
   const previousContent = useCallback(() => {
+    if (!ready || activeScope.current !== scope || activeToken.current !== scopeToken) return;
     if (currentContentIndex > 0) {
       const newIndex = currentContentIndex - 1;
       setCurrentContentIndex(newIndex);
@@ -409,6 +424,7 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
 
   const goToContent = useCallback(
     (index: number) => {
+      if (!ready || activeScope.current !== scope || activeToken.current !== scopeToken) return;
       if (index >= 0 && index < contents.length) {
         setCurrentContentIndex(index);
         setCurrentStep("content");
@@ -419,6 +435,7 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
   );
 
   const startLesson = useCallback(() => {
+    if (!ready || activeScope.current !== scope || activeToken.current !== scopeToken) return;
     setCurrentContentIndex(0);
     setCurrentStep("content");
     if (contents.length > 0) {
@@ -428,6 +445,7 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
 
   // Quiz Actions
   const nextQuiz = useCallback(() => {
+    if (!ready || activeScope.current !== scope || activeToken.current !== scopeToken) return;
     const isLast = currentQuizIndex >= quizzes.length - 1;
 
     if (!isLast) {
@@ -444,6 +462,7 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
   }, [currentQuizIndex, currentContentIndex, quizzes.length, saveProgress]);
 
   const previousQuiz = useCallback(() => {
+    if (!ready || activeScope.current !== scope || activeToken.current !== scopeToken) return;
     if (currentQuizIndex > 0) {
       const newIndex = currentQuizIndex - 1;
       setCurrentQuizIndex(newIndex);
@@ -458,6 +477,7 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
 
   const goToQuiz = useCallback(
     (index: number) => {
+      if (!ready || activeScope.current !== scope || activeToken.current !== scopeToken) return;
       if (index >= 0 && index < quizzes.length) {
         setCurrentQuizIndex(index);
         setCurrentStep("quiz");
@@ -468,6 +488,7 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
   );
 
   const startQuizPhase = useCallback(() => {
+    if (!ready || activeScope.current !== scope || activeToken.current !== scopeToken) return;
     if (quizzes.length > 0) {
       setCurrentQuizIndex(0);
       setCurrentStep("quiz");
@@ -488,7 +509,7 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
       attemptNumber: number,
       scoreEarned: number,
     ) => {
-      if (!ready || activeScope.current !== scope) return;
+      if (!ready || (activeScope.current !== scope || activeToken.current !== scopeToken)) return;
       const quizResult: QuizResult = {
         quizId,
         userAnswer,
@@ -500,12 +521,13 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
 
       // Keep in state AND localStorage for session persistence
       setQuizResults((prev) => {
+        if (activeScope.current !== scope || activeToken.current !== scopeToken) return prev;
         const updated = [
           ...prev.filter((r) => r.quizId !== quizId),
           quizResult,
         ];
         // KEEP THIS - needed for page navigation
-        if (activeScope.current === scope) localStorage.setItem(QUIZ_RESULTS_KEY, JSON.stringify(updated));
+        if (activeScope.current === scope && activeToken.current === scopeToken) localStorage.setItem(QUIZ_RESULTS_KEY, JSON.stringify(updated));
         return updated;
       });
 
@@ -531,10 +553,11 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
         });
       }
     },
-    [ready, scope, updateLeaderboard, QUIZ_RESULTS_KEY],
+    [ready, scope, scopeToken, updateLeaderboard, QUIZ_RESULTS_KEY],
   );
 
   const completeQuizPhase = useCallback(() => {
+    if (!ready || activeScope.current !== scope || activeToken.current !== scopeToken) return;
     setCurrentStep("completed");
     saveProgress(currentContentIndex, currentQuizIndex, "completed");
     completeLesson();
@@ -545,7 +568,7 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
   }, [nextContent]);
 
   const completeLesson = useCallback(async () => {
-    if (!ready || activeScope.current !== scope) return;
+    if (!ready || (activeScope.current !== scope || activeToken.current !== scopeToken)) return;
     setCurrentStep("completed");
 
     if (courseScope === scope && userCourse && ownsStoredCourse(userCourse, learnerId, courseId)) {
@@ -576,7 +599,7 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
       );
     }
   }, [
-    ready, scope, courseScope, learnerId, courseId,
+    ready, scope, scopeToken, courseScope, learnerId, courseId,
     userCourse,
     saveProgress,
     contents,
@@ -586,12 +609,13 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
   ]);
 
   const navigateToCompletion = useCallback(async () => {
+    if (!ready || activeScope.current !== scope || activeToken.current !== scopeToken) return;
     router.push(`/lesson/${courseId}/${lessonId}/completed`);
-  }, [router, courseId, lessonId]);
+  }, [router, courseId, lessonId, ready, scope, scopeToken]);
 
   // Auto-save progress when content or quiz changes
   useEffect(() => {
-    if (!ready || activeScope.current !== scope) return;
+    if (!ready || (activeScope.current !== scope || activeToken.current !== scopeToken)) return;
     if (
       currentStep === "content" &&
       contents.length > 0 &&
@@ -604,6 +628,8 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
           currentQuizIndex,
           "content",
           currentContent.id,
+          false,
+          true,
         );
       }
     } else if (
@@ -611,10 +637,10 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
       quizzes.length > 0 &&
       currentQuizIndex >= 0
     ) {
-      saveProgress(currentContentIndex, currentQuizIndex, "quiz");
+      saveProgress(currentContentIndex, currentQuizIndex, "quiz", undefined, false, true);
     }
   }, [
-    ready, scope,
+    ready, scope, scopeToken,
     currentContentIndex,
     currentQuizIndex,
     currentStep,
@@ -668,7 +694,7 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
     currentContentIndex: ready ? currentContentIndex : -1,
     currentContent: ready ? currentContent : null,
     userCourse: ready && courseScope === scope ? userCourse : null,
-    isLoading: !!lessonId && (!scope || (isLoading && !ready)),
+    isLoading: !!lessonId && (!scope || (!ready && failedScope !== scope) || isLoading),
 
     // Quiz-related state
     quizzes: ready ? quizzes : [],
@@ -706,9 +732,9 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
   };
 
   useEffect(() => {
-    if (!ready || courseScope !== scope || !languageId || !USER_COURSE_KEY) return;
+    if (!ready || !hasProgressInteraction || courseScope !== scope || !languageId || !USER_COURSE_KEY) return;
     const syncCourse = () => {
-      if (activeScope.current !== scope) return;
+      if ((activeScope.current !== scope || activeToken.current !== scopeToken)) return;
       const storedUserCourse = localStorage.getItem(USER_COURSE_KEY);
       const parsed = parseStoredJson(storedUserCourse) as UserCourse | null;
       if (parsed && ownsStoredCourse(parsed, learnerId, courseId) && parsed.lastLessonId === lessonId && currentStep !== "intro") {
@@ -759,7 +785,7 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
       window.removeEventListener("focus", syncCourse);
     };
   }, [
-    ready, scope, courseScope, learnerId, languageId, USER_COURSE_KEY,
+    ready, scope, scopeToken, courseScope, learnerId, languageId, USER_COURSE_KEY, hasProgressInteraction,
     userCourseUpdate,
     userDetails.languageId,
     courseId,
