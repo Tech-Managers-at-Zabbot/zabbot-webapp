@@ -12,12 +12,9 @@ export const getUserDailyGoal = async (
 export const completeUserDailyGoal = async (
     userId: string,
     goalId: string,
+    playbackTicket?: string,
 ) => {
-     const response = await axiosInstance.post(`/lessons/goals/complete-daily-goal/${userId}/${goalId}`, {
-        headers: {
-            "Content-Type": "application/json",
-        },
-    });
+     const response = await axiosInstance.post(`/lessons/goals/complete-daily-goal/${userId}/${goalId}`, { playbackTicket });
     return response.data;
 }
 

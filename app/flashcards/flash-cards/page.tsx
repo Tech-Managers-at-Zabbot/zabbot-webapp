@@ -5,7 +5,8 @@ import React from "react";
 import { CustomSpinner } from "@/components/CustomSpinner";
 import InAppButton from "@/components/InAppButton";
 import Head from "next/head";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import axiosInstance from "@/services/axiosInstance";
 import { FaArrowRightLong } from "react-icons/fa6";
 import { RxCornerTopLeft } from "react-icons/rx";
 import { RxCornerTopRight } from "react-icons/rx";
@@ -23,6 +24,7 @@ import { useGetAllFlashcards } from "@/services/generalApi/flashcards/mutation";
 import { Flashcard } from "@/types/interfaces";
 import { FLASHCARD_STORAGE_KEY } from "@/constants/localstorageKeys";
 import { useSubscriptionEntitlement } from "@/lib/subscription-gating/useSubscriptionEntitlement";
+import { useUser } from "@/contexts/UserContext";
 
 
 interface PreviewCardProps {
@@ -273,6 +275,90 @@ const DetailsCard: React.FC<DetailsCardProps> = ({
 
 const Flashcards = () => {
   const [nextCardLoading, setNextCardLoading] = useState(false);
+  const { userDetails } = useUser();
+  const learnerId: string = userDetails?.id || "";
+  const [restoredForLearner, setRestoredForLearner] = useState<string | null>(null);
+  const pointsSession = useRef<string | null>(null);
+  const startingPointsSession = useRef<Promise<string | null> | null>(null);
+  const revealedPointsCards = useRef<Set<string>>(new Set());
+  const bothSidesViewed = useRef<Set<string>>(new Set());
+  const studyTickets = useRef<Map<string, Promise<string | null>>>(new Map());
+  const pointsEnabled = process.env.NEXT_PUBLIC_ZABBOT_MY_POINTS_V1_ENABLED === "true";
+
+  const getPointsSession = async (): Promise<string | null> => {
+    if (pointsSession.current) return pointsSession.current;
+    if (startingPointsSession.current) return startingPointsSession.current;
+    startingPointsSession.current = axiosInstance.post("/lessons/flashcards/points-sessions")
+      .then(response => {
+        const id: unknown = response.data?.data?.sessionId;
+        if (typeof id !== "string") throw new Error("Missing flashcard study session");
+        pointsSession.current = id;
+        return id;
+      })
+      .catch(error => {
+        console.error("Flashcard study credit unavailable", error);
+        return null;
+      })
+      .finally(() => { startingPointsSession.current = null; });
+    return startingPointsSession.current;
+  };
+
+  const prepareCardStudy = (flashcardId: string | undefined): Promise<string | null> => {
+    if (!pointsEnabled || !flashcardId) return Promise.resolve(null);
+    const existing = studyTickets.current.get(flashcardId);
+    if (existing) return existing;
+    const ticketPromise = getPointsSession().then(async sessionId => {
+      if (!sessionId) return null;
+      const response = await axiosInstance.post(
+        `/lessons/flashcards/points-sessions/${sessionId}/study-start`,
+        { flashcardId },
+      );
+      return typeof response.data?.data?.ticket === "string"
+        ? response.data.data.ticket : null;
+    }).catch(error => {
+      console.error("Unable to start a verified flashcard study", error);
+      studyTickets.current.delete(flashcardId);
+      return null;
+    });
+    studyTickets.current.set(flashcardId, ticketPromise);
+    return ticketPromise;
+  };
+
+  const recordStudiedCard = async (flashcardId: string | undefined) => {
+    if (!pointsEnabled || !flashcardId || revealedPointsCards.current.has(flashcardId)) return;
+    const [sessionId, studyTicket] = await Promise.all([
+      getPointsSession(), prepareCardStudy(flashcardId),
+    ]);
+    if (!sessionId || !studyTicket) return;
+    // Even a very quick legitimate learner may press Next before the
+    // backend's minimum study interval. Defer only the award call.
+    const issuedAt = Number(studyTicket.split(".")[0]);
+    if (Number.isFinite(issuedAt)) {
+      const wait = 600 - (Date.now() - issuedAt);
+      if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));
+    }
+    try {
+      // A fast but legitimate card transition may arrive inside the backend's
+      // brief anti-spam interval; retry that event rather than silently losing
+      // an otherwise completed card.
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const result = await axiosInstance.post(
+          `/lessons/flashcards/points-sessions/${sessionId}/reveal`,
+          { flashcardId, studyTicket },
+        );
+        if (result.data?.data?.accepted) {
+          revealedPointsCards.current.add(flashcardId);
+          return;
+        }
+        const retryAfterMs = Number(result.data?.data?.retryAfterMs || 0);
+        if (retryAfterMs <= 0) return;
+        await new Promise(resolve => setTimeout(resolve, Math.max(250, retryAfterMs + 100)));
+      }
+    } catch (error) {
+      // A failed score event should not interrupt normal study.
+      console.error("Unable to verify flashcard study for points", error);
+    }
+  };
   const [currentIndex, setCurrentIndex] = useState(0);
   const [stage, setStage] = useState<"preview" | "details">("preview");
   const [isFlipped, setIsFlipped] = useState(false);
@@ -334,15 +420,38 @@ const Flashcards = () => {
     setCurrentAudioIndex(0);
   }, [currentIndex]);
 
+  // Progress is strictly per authenticated learner. Never restore the legacy
+  // shared browser key, which could contain a different learner's last card.
+  // Wait until the learner and permitted deck are loaded before restoring.
   useEffect(() => {
-    const saved = localStorage.getItem(FLASHCARD_STORAGE_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      setCurrentIndex(parsed.currentIndex);
-      setStage(parsed.stage);
-      setIsFlipped(parsed.isFlipped);
+    if (!learnerId || flashcardsLoading || flashcardsData.length === 0) return;
+    const key = `${FLASHCARD_STORAGE_KEY}:${learnerId}`;
+    let index = 0;
+    let restoredStage: "preview" | "details" = "preview";
+    let flipped = false;
+    try {
+      const saved = localStorage.getItem(key);
+      if (saved) {
+        const parsed: unknown = JSON.parse(saved);
+        if (parsed && typeof parsed === "object") {
+          const state = parsed as { currentIndex?: unknown; stage?: unknown; isFlipped?: unknown };
+          if (Number.isInteger(state.currentIndex) &&
+              Number(state.currentIndex) >= 0 &&
+              Number(state.currentIndex) < flashcardsData.length) {
+            index = Number(state.currentIndex);
+            restoredStage = state.stage === "details" ? "details" : "preview";
+            flipped = restoredStage === "details" && state.isFlipped === true;
+          }
+        }
+      }
+    } catch {
+      // Malformed browser storage must not prevent a learner from studying.
     }
-  }, []);
+    setCurrentIndex(index);
+    setStage(restoredStage);
+    setIsFlipped(flipped);
+    setRestoredForLearner(learnerId);
+  }, [learnerId, flashcardsLoading, flashcardsData.length]);
 
   useEffect(() => {
     if (
@@ -357,25 +466,40 @@ const Flashcards = () => {
   }, [flashcardsLoading, flashcardsData.length, currentIndex]);
 
   useEffect(() => {
+    // Do not overwrite a previous saved position with the initial card while
+    // the learner's identity or deck is still loading.
+    if (!learnerId || restoredForLearner !== learnerId ||
+        flashcardsLoading || flashcardsData.length === 0) return;
     localStorage.setItem(
-      FLASHCARD_STORAGE_KEY,
+      `${FLASHCARD_STORAGE_KEY}:${learnerId}`,
       JSON.stringify({ currentIndex, stage, isFlipped })
     );
-  }, [currentIndex, stage, isFlipped]);
+  }, [learnerId, restoredForLearner, flashcardsLoading, flashcardsData.length, currentIndex, stage, isFlipped]);
 
 
   const card = flashcardsData[currentIndex];
 
   const handleCardTap = () => {
     if (stage === "preview") {
+      void prepareCardStudy(card?.id);
       setStage("details");
     } else {
+      // A card counts as studied after both faces have been seen.
+      if (card?.id) bothSidesViewed.current.add(card.id);
       setIsFlipped((prev) => !prev);
     }
   };
 
   const handleNextCard = () => {
+    // A studied card has been viewed on both sides, then advanced via Next.
+    // Merely opening the detail face or skipping without flipping earns nothing.
+    if (stage === "details" && card?.id && bothSidesViewed.current.has(card.id)) {
+      void recordStudiedCard(card.id);
+    }
     if (currentIndex + 1 === flashcardsData.length) {
+      // A completed deck starts at card one on the next visit, not Finish.
+      // Keep the final card visible behind the congratulations modal.
+      if (learnerId) localStorage.removeItem(`${FLASHCARD_STORAGE_KEY}:${learnerId}`);
       setShowConfetti(true);
       return setIsFinishModalOpen(true);
     }
@@ -391,6 +515,14 @@ const Flashcards = () => {
   };
 
   const handleRestart = () => {
+    // A restarted deck must be a new study session, with no inherited
+    // both-sides-viewed proofs from the previous pass.
+    pointsSession.current = null;
+    startingPointsSession.current = null;
+    studyTickets.current.clear();
+    bothSidesViewed.current.clear();
+    revealedPointsCards.current.clear();
+    if (learnerId) localStorage.removeItem(`${FLASHCARD_STORAGE_KEY}:${learnerId}`);
     setNextCardLoading(true);
     setTimeout(() => {
       setCurrentIndex(0);

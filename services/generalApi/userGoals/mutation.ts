@@ -21,8 +21,8 @@ export function useGetUserDailyGoals(languageId:string) {
 export function useCompleteUserDailyGoal() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ userId, goalId }: { userId: string; goalId: string }) => {
-      return await completeUserDailyGoal(userId, goalId);
+    mutationFn: async ({ userId, goalId, playbackTicket }: { userId: string; goalId: string; playbackTicket?: string }) => {
+      return await completeUserDailyGoal(userId, goalId, playbackTicket);
     },
     onSuccess: async (_, variables) => {
       const { userId } = variables;
