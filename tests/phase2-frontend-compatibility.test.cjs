@@ -350,3 +350,135 @@ test("Pàrà audio download uses decoded, true RIFF PCM WAV; API keeps browser r
     assert.match(screen, /formData\.append\("file", blob, fileName\)/);
   }
 });
+
+test("quiz learning rounds remain independent of historical points and completion", async () => {
+  // Exercise the actual component with a small hook/JSX harness; no API calls.
+  const source = fs.readFileSync(path.join(root, "components/lessons/QuizRenderer.tsx"), "utf8");
+  const parent = fs.readFileSync(path.join(root, "components/lessons/LessonContent.tsx"), "utf8");
+  assert.match(parent, /<QuizRenderer\s+key=\{currentQuiz\?\.id\}/);
+  assert.doesNotMatch(source, /Practice this question again|\(no points\)|attempt-status/);
+  const previousFlag = process.env.NEXT_PUBLIC_ZABBOT_MY_POINTS_V1_ENABLED;
+  process.env.NEXT_PUBLIC_ZABBOT_MY_POINTS_V1_ENABLED = "true";
+  try {
+    for (const quizType of ["MULTIPLE_CHOICE", "FILL_IN_BLANK"]) {
+      for (const scenario of [
+        { answers: [false, false, false], historical: true, expected: 0 },
+        { answers: [false, true], historical: true, expected: 0 },
+        { answers: [true], historical: false, expected: 1 },
+        { answers: [false, false, true], historical: false, expected: 0 },
+        { answers: [true], historical: true, expected: 0 },
+      ]) {
+        let cursor = 0;
+        const state = [];
+        const submitted = [];
+        const calls = [];
+        const nodes = [];
+        const jsx = (type, props) => {
+          const node = { type, props: props || {} };
+          nodes.push(node);
+          return node;
+        };
+        const mockReact = {
+          useState(initial) {
+            const index = cursor++;
+            if (!(index in state)) state[index] = initial;
+            return [state[index], value => {
+              state[index] = typeof value === "function" ? value(state[index]) : value;
+            }];
+          },
+        };
+        const filename = path.join(root, "components/lessons/QuizRenderer.tsx");
+        const compiled = ts.transpileModule(source, {
+          fileName: filename,
+          compilerOptions: {
+            target: ts.ScriptTarget.ES2022,
+            module: ts.ModuleKind.CommonJS,
+            jsx: ts.JsxEmit.ReactJSX,
+            esModuleInterop: true,
+          },
+        }).outputText;
+        const m = new Module(filename, module);
+        m.filename = filename;
+        m.paths = Module._nodeModulePaths(path.dirname(filename));
+        const mocks = {
+          react: mockReact,
+          "react/jsx-runtime": { jsx, jsxs: jsx },
+          "../InAppButton": { __esModule: true, default: "InAppButton" },
+          "../CustomSpinner": { CustomSpinner: "Spinner" },
+          "./QuizSuccessModal": { __esModule: true, default: "SuccessModal" },
+          "./QuizFailureModal": { __esModule: true, default: "FailureModal" },
+          "react-icons/fa6": { FaKeyboard: "Keyboard" },
+          "react-icons/io": { IoIosSend: "SendIcon" },
+          "@/utilities/utilities": { removeYorubaDiacritics: x => x },
+          "next-alert": { useAlert: () => ({ addAlert: () => { throw Error("Unexpected grading failure"); } }) },
+          "@/services/axiosInstance": { __esModule: true, default: {
+            async post(url, body) {
+              assert.equal(url, "/lessons/quizzes/q1/submit-answer");
+              assert.equal(typeof body.answer, "string");
+              const index = calls.length;
+              calls.push(body.answer);
+              const correct = scenario.answers[index];
+              return { data: { data: {
+                isCorrect: correct, attemptNumber: scenario.historical ? 3 : index + 1,
+                completed: scenario.historical || correct || index === 2,
+                practiceMode: scenario.historical,
+                pointsAwarded: !scenario.historical && correct && index === 0 ? 1 : 0,
+                revealedAnswer: correct ? null : "right",
+              } } };
+            },
+          } },
+        };
+        const originalRequire = m.require.bind(m);
+        m.require = name => Object.hasOwn(mocks, name) ? mocks[name] : originalRequire(name);
+        m._compile(compiled, filename);
+        const render = () => {
+          cursor = 0;
+          nodes.length = 0;
+          m.exports.default({
+            quiz: { id: "q1", quizType, options: ["wrong", "right"], correctAnswer: "right", correctOption: "right" },
+            onNext() {}, onPrevious() {}, canGoBack: true, isLastQuiz: false,
+            onComplete() {}, onQuizSubmit: (...args) => submitted.push(args),
+          });
+        };
+        const next = () => nodes.filter(n => n.type === "InAppButton").at(-1);
+        render();
+        assert.equal(next().props.disabled, true, "fresh round starts open, even for historical answers");
+        for (let index = 0; index < scenario.answers.length; index++) {
+          const answer = scenario.answers[index] ? "right" : "wrong";
+          if (quizType === "MULTIPLE_CHOICE") {
+            const options = nodes.filter(n => n.type === "button" && n.props.children?.type === "span");
+            const option = options.find(n => n.props.children.props.children === answer);
+            assert.equal(option.props.disabled, false);
+            await option.props.onClick();
+          } else {
+            const input = nodes.find(n => n.type === "input");
+            assert.equal(input.props.disabled, false);
+            input.props.onChange({ target: { value: answer } });
+            render();
+            const send = nodes.find(n => n.type === "button" && n.props.children?.type === "SendIcon");
+            assert.equal(send.props.disabled, false);
+            await send.props.onClick();
+          }
+          render();
+          const complete = scenario.answers[index] || index === 2;
+          assert.equal(next().props.disabled, !complete);
+          if (!scenario.answers[index]) {
+            const modal = nodes.find(n => n.type === "FailureModal");
+            assert.equal(modal.props.isAttemptExhausted, index === 2);
+            assert.equal(nodes.some(n => n.type === "p" && JSON.stringify(n.props.children).includes("No attempts remaining")), index === 2);
+            modal.props.onClose();
+            render();
+          }
+          if (!complete) assert.equal(submitted.length, 0);
+        }
+        assert.equal(calls.length, scenario.answers.length);
+        assert.equal(submitted.length, 1);
+        assert.equal(submitted[0][3], scenario.answers.length);
+        assert.equal(submitted[0][4], scenario.expected);
+      }
+    }
+  } finally {
+    if (previousFlag === undefined) delete process.env.NEXT_PUBLIC_ZABBOT_MY_POINTS_V1_ENABLED;
+    else process.env.NEXT_PUBLIC_ZABBOT_MY_POINTS_V1_ENABLED = previousFlag;
+  }
+});
