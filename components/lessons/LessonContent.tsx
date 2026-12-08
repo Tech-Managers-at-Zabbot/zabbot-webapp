@@ -170,6 +170,7 @@ const LessonContent = () => {
       case "quiz":
         return (
           <QuizRenderer
+            key={currentQuiz?.id}
             quiz={currentQuiz}
             onNext={nextQuiz}
             onPrevious={previousQuiz}
