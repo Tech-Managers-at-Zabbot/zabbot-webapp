@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import React, 
 { 
-  useEffect,
   useState 
 } from "react";
 import InAppButton from "../InAppButton";
@@ -55,69 +54,37 @@ const QuizRenderer: React.FC<QuizRendererProps> = ({
   const [attemptCount, setAttemptCount] = useState<number>(0);
   const [maxAttempts] = useState<number>(3);
   const [submittingAnswer, setSubmittingAnswer] = useState(false);
-  const [checkingAttempts, setCheckingAttempts] = useState(false);
   const [revealedAnswer, setRevealedAnswer] = useState<string | null>(null);
-  const [practiceMode, setPracticeMode] = useState(false);
-  const [practicing, setPracticing] = useState(false);
   const useServerGrading = process.env.NEXT_PUBLIC_ZABBOT_MY_POINTS_V1_ENABLED === "true";
 
   const { addAlert } = useAlert();
-
-  useEffect(() => {
-    if (!useServerGrading || !quiz?.id) return;
-    let active = true;
-    setCheckingAttempts(true);
-    axiosInstance.get(`/lessons/quizzes/${quiz.id}/attempt-status`)
-      .then(response => {
-        if (!active) return;
-        const status = response.data?.data as {
-          attemptNumber: number;
-          isCorrect: boolean;
-          completed: boolean;
-          revealedAnswer: string | null;
-          practiceMode: boolean;
-        };
-        setPracticeMode(status.practiceMode);
-        setAttemptCount(status.attemptNumber);
-        setIsCorrect(status.isCorrect);
-        setHasSubmitted(status.completed);
-        setRevealedAnswer(status.revealedAnswer);
-      })
-      .catch(error => {
-        console.error("Unable to load previous quiz attempts", error);
-      })
-      .finally(() => {
-        if (active) setCheckingAttempts(false);
-      });
-    return () => { active = false; };
-  }, [quiz?.id, useServerGrading]);
 
   if (!quiz) return null;
 
   // The backend independently grades each attempt and determines any points.
   const submitServerAnswer = async (answer: string) => {
-    if (submittingAnswer || checkingAttempts || (hasSubmitted && !practicing)) return;
+    if (submittingAnswer || hasSubmitted || attemptCount >= maxAttempts) return;
     setSubmittingAnswer(true);
     try {
       const result = await axiosInstance.post(
         `/lessons/quizzes/${quiz.id}/submit-answer`, { answer },
       );
       const graded = result.data.data as {
-        isCorrect: boolean; attemptNumber: number;
-        pointsAwarded: number; completed: boolean;
+        isCorrect: boolean;
+        pointsAwarded: number;
         revealedAnswer: string | null;
-        practiceMode: boolean;
       };
-      setPracticeMode(graded.practiceMode);
-      setAttemptCount(graded.attemptNumber);
+      // Historical scoring eligibility is independent of this learning round.
+      const newAttemptCount = attemptCount + 1;
+      const completed = graded.isCorrect || newAttemptCount >= maxAttempts;
+      setAttemptCount(newAttemptCount);
       setIsCorrect(graded.isCorrect);
       setShowResult(true);
-      setHasSubmitted(graded.completed);
-      setPracticing(false);
-      setRevealedAnswer(graded.revealedAnswer);
-      if (graded.completed && !graded.practiceMode && onQuizSubmit) {
+      setHasSubmitted(completed);
+      setRevealedAnswer(!graded.isCorrect && completed ? graded.revealedAnswer : null);
+      if (completed && onQuizSubmit) {
         onQuizSubmit(quiz.id, answer, graded.isCorrect,
-          graded.attemptNumber, graded.pointsAwarded);
+          newAttemptCount, graded.pointsAwarded);
       }
     } catch {
       addAlert("Error", "Unable to grade your answer. Please try again.", "error");
@@ -177,7 +144,7 @@ const QuizRenderer: React.FC<QuizRendererProps> = ({
   };
 
   const handleFillInChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!hasSubmitted || (useServerGrading && practicing)) {
+    if (!hasSubmitted) {
       setFillInAnswer(e.target.value);
     }
   };
@@ -251,15 +218,12 @@ const QuizRenderer: React.FC<QuizRendererProps> = ({
       setHasSubmitted(false);
       setAttemptCount(0);
       setRevealedAnswer(null);
-      setPracticeMode(false);
-      setPracticing(false);
       onNext();
     }
   };
 
   const canSubmit = () => {
-    if (submittingAnswer || (useServerGrading && checkingAttempts)) return false;
-    if (!practicing && (isCorrect || (useServerGrading && hasSubmitted))) return false;
+    if (submittingAnswer || isCorrect || (useServerGrading && hasSubmitted)) return false;
     if (quiz.quizType === QuizType.MULTIPLE_CHOICE) {
       return selectedAnswer !== "";
     } else if (quiz.quizType === QuizType.FILL_IN_BLANK) {
@@ -277,7 +241,7 @@ const QuizRenderer: React.FC<QuizRendererProps> = ({
         <button
           key={index}
           onClick={() => handleOptionSelect(option)}
-          disabled={submittingAnswer || (useServerGrading && checkingAttempts) || (useServerGrading ? (hasSubmitted && !practicing) : (hasSubmitted && isCorrect))}
+          disabled={submittingAnswer || (useServerGrading ? hasSubmitted : (hasSubmitted && isCorrect))}
           className={`
             w-full p-3 md:p-4 text-center rounded-[28px] border-2 transition-all duration-200
             ${
@@ -317,7 +281,7 @@ const QuizRenderer: React.FC<QuizRendererProps> = ({
         type="text"
         value={fillInAnswer}
         onChange={handleFillInChange}
-        disabled={submittingAnswer || (useServerGrading && checkingAttempts) || (useServerGrading ? (hasSubmitted && !practicing) : (hasSubmitted && isCorrect))}
+        disabled={submittingAnswer || (useServerGrading ? hasSubmitted : (hasSubmitted && isCorrect))}
         placeholder="Type here to fill in the blank...."
         className={`
           w-full p-3 md:p-4 rounded-lg border-2 text-[#98A2B3] text-sm md:text-lg font-medium
@@ -339,7 +303,7 @@ const QuizRenderer: React.FC<QuizRendererProps> = ({
               : "bg-gray-400 cursor-not-allowed"
           }`}
           onClick={handleSubmitAnswer}
-          disabled={!canSubmit() || submittingAnswer || (useServerGrading && checkingAttempts)}
+          disabled={!canSubmit() || submittingAnswer}
         >
           <IoIosSend size={24} color="#EBEBEB" />
         </button>
@@ -430,19 +394,6 @@ const QuizRenderer: React.FC<QuizRendererProps> = ({
       </div>
 
       <div className="border-t-1 h-[0.5px] mt-4 sm:mt-6 border-[#FCD2C2] w-full"></div>
-
-      {useServerGrading && practiceMode && !practicing && !submittingAnswer && (
-        <button type="button" className="mb-4 rounded-full border border-blue-700 px-4 py-2 text-sm font-medium text-blue-800"
-          onClick={() => {
-            setPracticing(true);
-            setShowResult(false);
-            setSelectedAnswer("");
-            setFillInAnswer("");
-            setIsCorrect(false);
-          }}>
-          Practice this question again (no points)
-        </button>
-      )}
 
       {/* Navigation Buttons */}
       <div className="px-2 sm:px-[5%] z-10 mt-4 sm:mt-6 mb-10 flex flex-col sm:flex-row gap-2 w-full justify-between items-center">
