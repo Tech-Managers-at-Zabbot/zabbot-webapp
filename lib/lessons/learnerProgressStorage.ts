@@ -10,7 +10,7 @@ export function parseStoredJson(raw: string | null): unknown {
 }
 
 type Step = "intro" | "content" | "lesson-completed" | "quiz" | "completed";
-export function restoreLessonPosition(raw: string | null, contentCount: number, quizCount: number, contentIds: readonly string[] = []) {
+export function restoreLessonPosition(raw: string | null, contentCount: number, quizCount: number, contentIds: readonly string[] = []): { contentIndex: number; quizIndex: number; step: Step } {
   const fallback = { contentIndex: -1, quizIndex: -1, step: "intro" as Step };
   const saved = parseStoredJson(raw);
   if (!saved || typeof saved !== "object") return fallback;
