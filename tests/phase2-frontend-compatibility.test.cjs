@@ -482,3 +482,54 @@ test("quiz learning rounds remain independent of historical points and completio
     else process.env.NEXT_PUBLIC_ZABBOT_MY_POINTS_V1_ENABLED = previousFlag;
   }
 });
+
+test("QZ-001: lesson, course and quiz records belong only to their learner", () => {
+  const { learnerLessonKey, restoreLessonPosition, restoreQuizResults, ownsStoredCourse } =
+    loadTS("lib/lessons/learnerProgressStorage.ts");
+  const storage = new Map();
+  const key = (kind, user, id) => learnerLessonKey(kind, user, id);
+  const restore = user => restoreLessonPosition(storage.get(key("lesson_progress", user, "step-1")) || null, 4, 3);
+  const start = { contentIndex: -1, quizIndex: -1, step: "intro" };
+  for (const kind of ["lesson_progress", "user_course", "quiz_results"]) {
+    assert.equal(key(kind, "", "step-1"), "");
+    assert.notEqual(key(kind, "learner-a", "step-1"), key(kind, "learner-b", "step-1"));
+  }
+  storage.set("lesson_progress_step-1", JSON.stringify({ contentIndex: 4, quizIndex: -1, step: "lesson-completed" }));
+  storage.set(key("lesson_progress", "learner-a", "step-1"), JSON.stringify({ contentIndex: 4, quizIndex: -1, step: "lesson-completed" }));
+  assert.deepEqual(restore("learner-b"), start);
+  storage.set(key("lesson_progress", "learner-b", "step-1"), JSON.stringify({ contentIndex: 1, quizIndex: -1, step: "content" }));
+  assert.deepEqual(restore("learner-a"), { contentIndex: 3, quizIndex: -1, step: "lesson-completed" });
+  assert.deepEqual(restore("learner-b"), { contentIndex: 1, quizIndex: -1, step: "content" });
+  const quiz = { quizId: "q1", userAnswer: "right", isCorrect: true, attemptNumber: 1, scoreEarned: 1, timestamp: "2026-12-08T00:00:00Z" };
+  storage.set(key("quiz_results", "learner-a", "step-1"), JSON.stringify([quiz]));
+  assert.deepEqual(restoreQuizResults(storage.get(key("quiz_results", "learner-b", "step-1")) || null), []);
+  assert.deepEqual(restoreQuizResults(storage.get(key("quiz_results", "learner-a", "step-1")), ["q1"]), [quiz]);
+  assert.deepEqual(restoreQuizResults(JSON.stringify([quiz]), ["q2"]), []);
+  assert.deepEqual(restoreQuizResults("{broken"), []);
+  assert.deepEqual(restoreQuizResults(JSON.stringify([null, {}, { ...quiz, attemptNumber: 99 }])), []);
+  for (const raw of ["{broken", "null", "[]", JSON.stringify({ contentIndex: -3, quizIndex: -1, step: "content" }), JSON.stringify({ contentIndex: 99, quizIndex: -1, step: "content" }), JSON.stringify({ contentIndex: 1, quizIndex: 99, step: "quiz" }), JSON.stringify({ contentIndex: 1, quizIndex: -1, step: "unknown" })]) {
+    assert.deepEqual(restoreLessonPosition(raw, 4, 3), start);
+  }
+  assert.deepEqual(restoreLessonPosition(JSON.stringify({ contentIndex: 1, quizIndex: -1, step: "content", contentId: "removed" }), 4, 3, ["c1", "c2", "c3", "c4"]), start);
+  const course = { id: "record-a", userId: "learner-a", courseId: "journey-1", progress: 50 };
+  assert.equal(ownsStoredCourse(course, "learner-a", "journey-1"), true);
+  assert.equal(ownsStoredCourse(course, "learner-b", "journey-1"), false);
+  assert.equal(ownsStoredCourse(course, "learner-a", "journey-2"), false);
+});
+
+test("QZ-001: provider and completion page share learner scoping and reject stale callbacks", () => {
+  const context = fs.readFileSync(path.join(root, "contexts/LessonContext.tsx"), "utf8");
+  const completion = fs.readFileSync(path.join(root, "app/lesson/[courseId]/[lessonId]/completed/page.tsx"), "utf8");
+  for (const source of [context, completion]) {
+    assert.match(source, /learnerLessonKey\("quiz_results", learnerId, lessonId\)/);
+    assert.doesNotMatch(source, /\x60quiz_results_\$\{lessonId\}\x60/);
+  }
+  assert.match(context, /learnerLessonKey\("lesson_progress", learnerId, lessonId\)/);
+  assert.match(context, /learnerLessonKey\("user_course", learnerId, courseId\)/);
+  assert.match(context, /if \(!scope \|\| !USER_COURSE_KEY \|\| !QUIZ_RESULTS_KEY\) return/);
+  assert.match(context, /if \(!current\(\)\) return/);
+  assert.match(context, /!current\(\) \|\| !ownsStoredCourse\(record, learnerId, courseId\)/);
+  assert.match(context, /activeToken\.current !== scopeToken/);
+  assert.match(context, /if \(!ready \|\| !hasProgressInteraction/);
+  assert.match(completion, /if \(activeKey\.current === QUIZ_RESULTS_KEY\) createUserLesson/);
+});
