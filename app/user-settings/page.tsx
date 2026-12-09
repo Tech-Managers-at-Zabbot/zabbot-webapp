@@ -7,7 +7,6 @@ import { GoPerson } from "react-icons/go";
 import { IoMdNotificationsOutline, IoMdClose } from "react-icons/io";
 import { LuWallet, LuTrophy } from "react-icons/lu";
 import MyPointsCard from "@/components/dashboard/MyPointsCard";
-import { MdOutlinePublishedWithChanges } from "react-icons/md";
 import { SlBell } from "react-icons/sl";
 import { useSearchParams } from "next/navigation";
 import UserProfileDetailsComponent from "@/components/userProfile/profile/UserProfileDetailsCard";
@@ -172,7 +171,8 @@ const UserSettings = () => {
       : []),
   ];
 
-  const hideButton = currentPlan !== "lifetime";
+  // Plan changes are unavailable until the coordinated transition flow is ready.
+  const showSubscribeButton = currentPlan === "no-subscription";
 
   return (
     <div className="min-h-screen font-[Lexend] z-50">
@@ -284,7 +284,7 @@ const UserSettings = () => {
 
               {/* Subscription Actions */}
               <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 w-full">
-                {hideButton && (
+                {showSubscribeButton && (
                   < div className="max-w-[320px] w-full">
                     <InAppButton
                       background="#1671D9"
@@ -295,14 +295,7 @@ const UserSettings = () => {
                       onClick={openSubscriptionModal}
                     >
                       <div>
-                        {currentPlan !== "no-subscription" ? (
-                          <div className="flex items-center justify-center gap-2">
-                            <MdOutlinePublishedWithChanges size={20} />
-                            <span>Change Plan</span>
-                          </div>
-                        ) : (
-                          <div className="p-2">Subscribe</div>
-                        )}
+                        <div className="p-2">Subscribe</div>
                       </div>
                     </InAppButton>
                   </div>

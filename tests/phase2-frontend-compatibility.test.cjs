@@ -576,3 +576,12 @@ test("confirmed cancellation updates only matching cached subscription and refre
   assert.equal(cache.data.endDate, "2027-12-07T21:13:36Z");
   assert.deepEqual(invalidated.slice(-2), ["getUserSubscriptionListing", "getUserPaymentHistory"]);
 });
+
+test("temporarily hide Change Plan while preserving Subscribe and cancellation actions", () => {
+  const page = fs.readFileSync(path.join(root, "app/user-settings/page.tsx"), "utf8");
+  assert.match(page, /const showSubscribeButton = currentPlan === "no-subscription";/);
+  assert.match(page, /\{showSubscribeButton && \([\s\S]*?onClick=\{openSubscriptionModal\}[\s\S]*?>Subscribe<\/div>/);
+  assert.doesNotMatch(page, /<span>Change Plan<\/span>|MdOutlinePublishedWithChanges/);
+  assert.match(page, /const showCancellationButton = currentPlan !== "no-subscription" && currentPlan !== "lifetime" && !isCancelling;/);
+  assert.match(page, /\{showCancellationButton && \(/);
+});
