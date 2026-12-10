@@ -5,6 +5,7 @@ import Head from "next/head";
 import Image from 'next/image';
 import { defaultDiacriticText } from './constants'
 import axiosInstance from '@/services/axiosInstance';
+import { isSubscriptionRequired, subscriptionRequiredMessage } from "@/lib/subscription-gating/subscriptionErrors";
 
 const ListenWithOwe = () => {
     const [searchTerm, setSearchTerm] = useState('');
@@ -20,6 +21,7 @@ const ListenWithOwe = () => {
     const [audioUrl, setAudioUrl] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
     const [pointsNotice, setPointsNotice] = useState<string | null>(null);
+    const [speechError, setSpeechError] = useState<string | null>(null);
     const [hoveredHistoryItem, setHoveredHistoryItem] = useState<string | null>(null);
 
     useEffect(() => {
@@ -76,6 +78,7 @@ useEffect(() => {
     };
 
     const handleSpeak = async () => {
+        setSpeechError(null);
         setPointsNotice(null);
         setLoading(true);
         setAudioUrl(null);
@@ -90,6 +93,10 @@ useEffect(() => {
                 }),
             });
             if (!res.ok) {
+                const data = await res.json().catch(() => null);
+                if (isSubscriptionRequired(res.status, data)) {
+                    setSpeechError(subscriptionRequiredMessage("owe"));
+                }
                 console.error("Òwe SPEAK generation failed", res.status);
                 return;
             }
@@ -294,6 +301,9 @@ useEffect(() => {
                                         >
                                             {speaking ? 'Listening...' : 'Speak'}
                                         </button>
+                                        {speechError && (
+                                            <p role="alert" className="mt-2 max-w-sm text-sm text-[#FFDBD2]">{speechError}</p>
+                                        )}
                                         {pointsNotice && (
                                             <p role="status" className="mt-2 max-w-sm text-sm text-amber-200">{pointsNotice}</p>
                                         )}

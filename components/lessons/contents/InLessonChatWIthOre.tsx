@@ -5,6 +5,7 @@ import { useState, useEffect } from "react";
 import { useAlert } from "next-alert";
 import { useCurrentLearnerFirstName } from "@/hooks/useCurrentLearnerFirstName";
 import Cookies from "js-cookie";
+import { isSubscriptionRequired, subscriptionRequiredMessage } from "@/lib/subscription-gating/subscriptionErrors";
 // import { useDailyLimit } from "@/hooks/useChatDailyLimit";
 
 interface InLessonChatWithOreModalProps {
@@ -134,6 +135,10 @@ const sendMessage = async () => {
     });
     const data = await res.json();
     if (!res.ok) {
+      if (isSubscriptionRequired(res.status, data)) {
+        addAlert("Subscription required", subscriptionRequiredMessage("ore"), "error");
+        return;
+      }
       throw new Error(data?.code || data?.error || "Chat unavailable");
     }
     const reply =
