@@ -3,6 +3,9 @@
 
 import React, { ReactElement, useEffect, useState } from "react";
 import Head from "next/head";
+import { formatPlanChangeNotice, formatTrialPlanChangeNotice } from "@/lib/payment/planChangeNotice";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { getPlanChangeOptions, schedulePlanChange, type PlanChangeOffer } from "@/services/payment/stripe/api";
 import { GoPerson } from "react-icons/go";
 import { IoMdNotificationsOutline, IoMdClose } from "react-icons/io";
 import { LuWallet, LuTrophy } from "react-icons/lu";
@@ -63,6 +66,43 @@ const UserSettings = () => {
   const [paymentHistory, setPaymentHistory] = useState([]);
   const [currentPlan, setCurrentPlan] = useState("no-subscription");
 
+  const [changeOffer, setChangeOffer] = useState<PlanChangeOffer | null>(null);
+  const [changeError, setChangeError] = useState("");
+  const [changeNotice, setChangeNotice] = useState("");
+  const subscriptionId = subscriptionListing?.data?.id;
+  const recurringActive = !!userProfile?.data?.id && subscriptionListing?.data?.userId === userProfile.data.id && subscriptionListing?.data?.status === "active" &&
+    (currentPlan === "monthly" || currentPlan === "annual") && !!subscriptionId;
+  const options = useQuery({
+    queryKey: ["planChangeOptions", userProfile?.data?.id, subscriptionId],
+    queryFn: getPlanChangeOptions,
+    enabled: menuKeyword === "payment" && recurringActive && !!userProfile?.data?.id && subscriptionListing?.data?.userId === userProfile.data.id,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+    retry: false,
+  });
+  const matchingOptions = options.data?.subscriptionId === subscriptionId ? options.data : undefined;
+  const changeMutation = useMutation({
+    mutationFn: ({id, offer}: {id: string; offer: PlanChangeOffer}) => schedulePlanChange(id, offer.targetPlan),
+    onSuccess: async (result) => {
+      setChangeOffer(null);
+      setChangeNotice(formatPlanChangeNotice(result.currentPlan, result.targetPlan, result.effectiveAt));
+      await options.refetch();
+    },
+    onError: async () => {
+      setChangeError("Plan change could not be confirmed. Refresh billing details before trying again.");
+      setChangeOffer(null);
+      await options.refetch();
+    },
+  });
+  const showChangePlan = recurringActive && !options.isFetching && !options.isError &&
+    matchingOptions?.eligible === true && !!matchingOptions.offer &&
+    matchingOptions.offer.currentPlan === currentPlan && !changeMutation.isPending && !changeNotice && !changeError;
+  useEffect(() => {
+    setChangeOffer(null); setChangeNotice(""); setChangeError("");
+  }, [subscriptionId, subscriptionListing?.data?.status, userProfile?.data?.id]);
+  const trialChangeNotice = recurringActive && changeOffer
+    ? formatTrialPlanChangeNotice(changeOffer, subscriptionListing?.data?.trialEndsAt)
+    : null;
   const openSubscriptionModal = () => setSubScriptionModalOpen(true);
 
   const isCancelling = subscriptionListing?.data?.status === "cancelling";
@@ -327,6 +367,15 @@ const UserSettings = () => {
                   </div>
                 )}
 
+                {showChangePlan && (
+                  <div className="max-w-[320px] w-full">
+                    <InAppButton background="#1671D9" color="#FFFFFF" borderRadius="8px"
+                      padding="12px 24px" width="100%" disabled={subscriptionCancellationLoading}
+                      onClick={() => { setChangeError(""); setChangeOffer(matchingOptions?.offer ?? null); }}>
+                      Change Plan
+                    </InAppButton>
+                  </div>
+                )}
                 {showCancellationButton && (
                   <div className="max-w-[320px] w-full">
                     <InAppButton
@@ -360,6 +409,11 @@ const UserSettings = () => {
                 )}
               </div>
 
+              {recurringActive && matchingOptions?.scheduled && (
+                <p className="text-[#1671D9]">{formatPlanChangeNotice(currentPlan, matchingOptions.scheduled.targetPlan, matchingOptions.scheduled.effectiveAt)}</p>
+              )}
+              {recurringActive && changeNotice && !matchingOptions?.scheduled && <p role="status">{changeNotice}</p>}
+              {changeError && <p role="alert">{changeError}</p>}
               {/* Payment Table */}
               <div className="p-6 shadow-lg border border-[#FEF3C6] rounded-2xl bg-white flex flex-col gap-8">
                 <div>
@@ -434,6 +488,24 @@ const UserSettings = () => {
         </section>
       </div>
 
+      <Modal isOpen={!!changeOffer && recurringActive} onClose={() => { if (!changeMutation.isPending) setChangeOffer(null); }}>
+        {changeOffer && (
+          <div className="p-6 space-y-4">
+            <h2 className="text-xl font-semibold">Confirm plan change</h2>
+            {trialChangeNotice ? <p>{trialChangeNotice}</p> : (
+              <p>Change from {changeOffer.currentPlan} to {changeOffer.targetPlan} on {new Date(changeOffer.effectiveAt).toLocaleDateString("en-US", {month: "long", day: "numeric", year: "numeric", timeZone: "UTC"})}.</p>
+            )}
+            <p>Due today: {changeOffer.currency} {changeOffer.amountDueToday.toFixed(2)}</p>
+            <p>Next payment: {changeOffer.currency} {changeOffer.nextPaymentAmount.toFixed(2)} on {new Date(changeOffer.firstPaymentAt).toLocaleDateString("en-US", {month: "long", day: "numeric", year: "numeric", timeZone: "UTC"})}.</p>
+            <p>{trialChangeNotice ? "No additional free trial." : "Your current plan continues until the effective date. No additional free trial."}</p>
+            <button className="rounded-lg bg-[#1671D9] text-white px-4 py-3 disabled:opacity-50"
+              disabled={!showChangePlan || subscriptionCancellationLoading || changeMutation.isPending}
+              onClick={() => { if (showChangePlan && subscriptionId && matchingOptions?.offer && JSON.stringify(matchingOptions.offer) === JSON.stringify(changeOffer)) changeMutation.mutate({id:subscriptionId,offer:changeOffer}); }}>
+              {changeMutation.isPending ? "Scheduling..." : "Confirm Change Plan"}
+            </button>
+          </div>
+        )}
+      </Modal>
       {/* SUBSCRIPTION MODAL */}
       <Modal
         isOpen={subscriptionModalOpen}
