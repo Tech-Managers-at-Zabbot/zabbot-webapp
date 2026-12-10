@@ -3,7 +3,7 @@
 
 import React, { ReactElement, useEffect, useState } from "react";
 import Head from "next/head";
-import { formatPlanChangeNotice } from "@/lib/payment/planChangeNotice";
+import { formatPlanChangeNotice, formatTrialPlanChangeNotice } from "@/lib/payment/planChangeNotice";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { getPlanChangeOptions, schedulePlanChange, type PlanChangeOffer } from "@/services/payment/stripe/api";
 import { GoPerson } from "react-icons/go";
@@ -100,6 +100,9 @@ const UserSettings = () => {
   useEffect(() => {
     setChangeOffer(null); setChangeNotice(""); setChangeError("");
   }, [subscriptionId, subscriptionListing?.data?.status, userProfile?.data?.id]);
+  const trialChangeNotice = recurringActive && changeOffer
+    ? formatTrialPlanChangeNotice(changeOffer, subscriptionListing?.data?.trialEndsAt)
+    : null;
   const openSubscriptionModal = () => setSubScriptionModalOpen(true);
 
   const isCancelling = subscriptionListing?.data?.status === "cancelling";
@@ -463,10 +466,12 @@ const UserSettings = () => {
         {changeOffer && (
           <div className="p-6 space-y-4">
             <h2 className="text-xl font-semibold">Confirm plan change</h2>
-            <p>Change from {changeOffer.currentPlan} to {changeOffer.targetPlan} on {new Date(changeOffer.effectiveAt).toLocaleDateString("en-US", {month: "long", day: "numeric", year: "numeric", timeZone: "UTC"})}.</p>
+            {trialChangeNotice ? <p>{trialChangeNotice}</p> : (
+              <p>Change from {changeOffer.currentPlan} to {changeOffer.targetPlan} on {new Date(changeOffer.effectiveAt).toLocaleDateString("en-US", {month: "long", day: "numeric", year: "numeric", timeZone: "UTC"})}.</p>
+            )}
             <p>Due today: {changeOffer.currency} {changeOffer.amountDueToday.toFixed(2)}</p>
             <p>Next payment: {changeOffer.currency} {changeOffer.nextPaymentAmount.toFixed(2)} on {new Date(changeOffer.firstPaymentAt).toLocaleDateString("en-US", {month: "long", day: "numeric", year: "numeric", timeZone: "UTC"})}.</p>
-            <p>Your current plan continues until the effective date. No additional free trial.</p>
+            <p>{trialChangeNotice ? "No additional free trial." : "Your current plan continues until the effective date. No additional free trial."}</p>
             <button className="rounded-lg bg-[#1671D9] text-white px-4 py-3 disabled:opacity-50"
               disabled={!showChangePlan || subscriptionCancellationLoading || changeMutation.isPending}
               onClick={() => { if (showChangePlan && subscriptionId && matchingOptions?.offer && JSON.stringify(matchingOptions.offer) === JSON.stringify(changeOffer)) changeMutation.mutate({id:subscriptionId,offer:changeOffer}); }}>
