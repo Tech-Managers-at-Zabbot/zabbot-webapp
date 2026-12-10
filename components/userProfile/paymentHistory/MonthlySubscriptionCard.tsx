@@ -2,10 +2,12 @@ import React from "react";
 
 interface SubscriptionMonthlyProps {
   className?: string;
+  cancellationMessage?: string;
 }
 
 const SubscriptionMonthly: React.FC<SubscriptionMonthlyProps> = ({
   className = "",
+  cancellationMessage,
 }) => {
   return (
     <div
@@ -27,7 +29,7 @@ const SubscriptionMonthly: React.FC<SubscriptionMonthlyProps> = ({
               </span>
             </div>
             <p className="text-[#6A7282] text-base sm:text-xl font-normal leading-snug sm:leading-[150%]">
-              Pause, Stop or Change plan anytime.
+              {cancellationMessage ?? "Pause, Stop or Change plan anytime."}
             </p>
           </div>
         </div>
