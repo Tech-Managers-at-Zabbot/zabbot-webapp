@@ -595,11 +595,21 @@ test("restore Change Plan only for eligible recurring subscriptions", () => {
 
 test("plan change dates use full month names and preserve UTC billing dates", () => {
   const page = fs.readFileSync(path.join(root, "app/user-settings/page.tsx"), "utf8");
-  for (const field of ["result.effectiveAt", "matchingOptions.scheduled.effectiveAt", "changeOffer.effectiveAt", "changeOffer.firstPaymentAt"]) {
+  for (const field of ["changeOffer.effectiveAt", "changeOffer.firstPaymentAt"]) {
     const expression = 'new Date(' + field + ').toLocaleDateString("en-US", {month: "long", day: "numeric", year: "numeric", timeZone: "UTC"})';
     assert.ok(page.includes(expression), field + " must display an unambiguous date");
   }
   const options = {month: "long", day: "numeric", year: "numeric", timeZone: "UTC"};
   assert.equal(new Date("2026-12-17T00:25:20Z").toLocaleDateString("en-US", options), "December 17, 2026");
   assert.equal(new Date("2027-02-03T00:00:00Z").toLocaleDateString("en-US", options), "February 3, 2027");
+});
+
+test("scheduled plan change notices use identical approved wording and full UTC dates", () => {
+  const { formatPlanChangeNotice } = loadTS("lib/payment/planChangeNotice.ts");
+  const page = fs.readFileSync(path.join(root, "app/user-settings/page.tsx"), "utf8");
+  assert.ok(page.includes("formatPlanChangeNotice(result.currentPlan, result.targetPlan, result.effectiveAt)"));
+  assert.ok(page.includes("formatPlanChangeNotice(currentPlan, matchingOptions.scheduled.targetPlan, matchingOptions.scheduled.effectiveAt)"));
+  for (const [from, to, label] of [["monthly", "annual", "Monthly to Annual"], ["annual", "monthly", "Annual to Monthly"]]) {
+    assert.equal(formatPlanChangeNotice(from, to, "2026-12-17T00:25:20Z"), "Your subscription is scheduled to change from " + label + " on December 17, 2026. You will continue to enjoy all your subscription benefits until then, with no additional charge today.");
+  }
 });
