@@ -578,13 +578,41 @@ test("confirmed cancellation updates only matching cached subscription and refre
   assert.deepEqual(invalidated.slice(-2), ["getUserSubscriptionListing", "getUserPaymentHistory"]);
 });
 
-test("temporarily hide Change Plan while preserving Subscribe and cancellation actions", () => {
+test("restore Change Plan only for eligible recurring subscriptions", () => {
   const page = fs.readFileSync(path.join(root, "app/user-settings/page.tsx"), "utf8");
   assert.match(page, /const showSubscribeButton = currentPlan === "no-subscription";/);
   assert.match(page, /\{showSubscribeButton && \([\s\S]*?onClick=\{openSubscriptionModal\}[\s\S]*?>Subscribe<\/div>/);
-  assert.doesNotMatch(page, /<span>Change Plan<\/span>|MdOutlinePublishedWithChanges/);
+  assert.match(page, /const recurringActive = .*status === "active"/);
+  assert.match(page, /matchingOptions\?\.eligible === true/);
+  assert.match(page, /matchingOptions\.offer\.currentPlan === currentPlan/);
+  assert.match(page, /\{showChangePlan && \(/);
+  assert.match(page, /schedulePlanChange\(id, offer\.targetPlan\)/);
+  assert.match(page, /matchingOptions\?\.scheduled/);
+  assert.match(page, /Due today:/);
+  assert.match(page, /No additional free trial/);
   assert.match(page, /const showCancellationButton = currentPlan !== "no-subscription" && currentPlan !== "lifetime" && !isCancelling;/);
   assert.match(page, /\{showCancellationButton && \(/);
+});
+
+test("plan change dates use full month names and preserve UTC billing dates", () => {
+  const page = fs.readFileSync(path.join(root, "app/user-settings/page.tsx"), "utf8");
+  for (const field of ["changeOffer.effectiveAt", "changeOffer.firstPaymentAt"]) {
+    const expression = 'new Date(' + field + ').toLocaleDateString("en-US", {month: "long", day: "numeric", year: "numeric", timeZone: "UTC"})';
+    assert.ok(page.includes(expression), field + " must display an unambiguous date");
+  }
+  const options = {month: "long", day: "numeric", year: "numeric", timeZone: "UTC"};
+  assert.equal(new Date("2026-12-17T00:25:20Z").toLocaleDateString("en-US", options), "December 17, 2026");
+  assert.equal(new Date("2027-02-03T00:00:00Z").toLocaleDateString("en-US", options), "February 3, 2027");
+});
+
+test("scheduled plan change notices use identical approved wording and full UTC dates", () => {
+  const { formatPlanChangeNotice } = loadTS("lib/payment/planChangeNotice.ts");
+  const page = fs.readFileSync(path.join(root, "app/user-settings/page.tsx"), "utf8");
+  assert.ok(page.includes("formatPlanChangeNotice(result.currentPlan, result.targetPlan, result.effectiveAt)"));
+  assert.ok(page.includes("formatPlanChangeNotice(currentPlan, matchingOptions.scheduled.targetPlan, matchingOptions.scheduled.effectiveAt)"));
+  for (const [from, to, label] of [["monthly", "annual", "Monthly to Annual"], ["annual", "monthly", "Annual to Monthly"]]) {
+    assert.equal(formatPlanChangeNotice(from, to, "2026-12-17T00:25:20Z"), "Your subscription is scheduled to change from " + label + " on December 17, 2026. You will continue to enjoy all your subscription benefits until then, with no additional charge today.");
+  }
 });
 
 test("flashcard award refresh invalidates every points view only on confirmed award", async () => {
@@ -605,6 +633,23 @@ test("flashcard award refresh invalidates every points view only on confirmed aw
   ]);
   const page = fs.readFileSync(path.join(root, "app/flashcards/flash-cards/page.tsx"), "utf8");
   assert.match(page, /if \(result\.data\?\.data\?\.accepted\) \{\s*revealedPointsCards\.current\.add\(flashcardId\);\s*void refreshFlashcardAwardQueries\(queryClient, result\.data\.data\)/);
+});
+
+test("trial plan change explains first payment in both directions without changing paid copy", () => {
+  const { formatTrialPlanChangeNotice } = loadTS("lib/payment/planChangeNotice.ts");
+  const end = "2026-12-17T00:25:20Z";
+  const now = Date.parse("2026-12-10T00:25:20Z");
+  const offer = { currentPlan: "annual", targetPlan: "monthly", effectiveAt: end, firstPaymentAt: end, currency: "USD", nextPaymentAmount: 12.5 };
+  assert.equal(formatTrialPlanChangeNotice(offer, end, now), "Your Annual subscription is currently within its free trial period, which ends on December 17, 2026. Your Monthly subscription will begin on that date, and your first payment will be US$12.50.");
+  assert.equal(formatTrialPlanChangeNotice({...offer, currentPlan: "monthly", targetPlan: "annual", nextPaymentAmount: 112.5}, end, now), "Your Monthly subscription is currently within its free trial period, which ends on December 17, 2026. Your Annual subscription will begin on that date, and your first payment will be US$112.50.");
+  for (const trial of [null, undefined, "", "invalid", "2026-12-09T00:00:00Z", "2026-12-18T00:00:00Z"]) assert.equal(formatTrialPlanChangeNotice(offer, trial, now), null);
+  assert.equal(formatTrialPlanChangeNotice(offer, end, Date.parse(end)), null);
+  assert.equal(formatTrialPlanChangeNotice({...offer, effectiveAt: "2027-12-17T00:25:20Z", firstPaymentAt: "2027-12-17T00:25:20Z"}, end, now), null);
+  assert.equal(formatTrialPlanChangeNotice({...offer, firstPaymentAt: "2027-12-17T00:25:20Z"}, end, now), null);
+  const page = fs.readFileSync(path.join(root, "app/user-settings/page.tsx"), "utf8");
+  assert.ok(page.includes("formatTrialPlanChangeNotice(changeOffer, subscriptionListing?.data?.trialEndsAt)"));
+  assert.ok(page.includes("{trialChangeNotice ? <p>{trialChangeNotice}</p> : ("));
+  assert.ok(page.includes("Your current plan continues until the effective date. No additional free trial."));
 });
 
 test("PROFILE-001: display names follow the current learner's API profile, never the login snapshot", () => {
