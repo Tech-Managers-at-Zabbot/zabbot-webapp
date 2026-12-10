@@ -6,6 +6,7 @@ import Image from "next/image";
 import { RiCloseLargeLine } from "react-icons/ri";
 import { HiOutlineSpeakerWave } from "react-icons/hi2";
 import { useAlert } from "next-alert";
+import { isSubscriptionRequiredError, subscriptionRequiredMessage } from "@/lib/subscription-gating/subscriptionErrors";
 import React, { useState, useRef } from "react";
 import { X } from "lucide-react";
 import { convertRecordingToWav } from "@/lib/audio/convertRecordingToWav";
@@ -185,12 +186,11 @@ const InLessonRecordWithPara = ({
             },
             {
               onError: (error: any) => {
-                const subscriptionRequired = error?.response?.status === 403 &&
-                  error?.response?.data?.code === "SUBSCRIPTION_REQUIRED";
+                const subscriptionRequired = isSubscriptionRequiredError(error);
                 addAlert(
-                  "Error",
+                  subscriptionRequired ? "Subscription required" : "Error",
                   subscriptionRequired
-                    ? "An active subscription is required to receive Pàrà pronunciation feedback."
+                    ? subscriptionRequiredMessage("para")
                     : error?.response?.data?.message || "Unable to get feedback, try again please",
                   "error",
                 );

@@ -10,6 +10,7 @@ import ParaPointsStatus from '@/components/general/ParaPointsStatus';
 import { convertRecordingToWav } from '@/lib/audio/convertRecordingToWav';
 import { formatYorubaDisplayWord, formatTonePattern } from '@/lib/para/formatTone';
 import { selectParaReferenceVoice } from '@/lib/para/referenceEligibility';
+import { isSubscriptionRequiredError, subscriptionRequiredMessage } from "@/lib/subscription-gating/subscriptionErrors";
 
 const generateRandomString = (length = 6) => {
     return Math.random().toString(36).substring(2, 2 + length);
@@ -165,10 +166,8 @@ const PwpTipScreen: React.FC<{ data: PronunciationProps }> = ({ data }) => {
 
                 } catch (error) {
                     const apiError = error as { response?: { status?: number; data?: { code?: string; message?: string } } };
-                    const subscriptionRequired = apiError.response?.status === 403 &&
-                        apiError.response?.data?.code === "SUBSCRIPTION_REQUIRED";
-                    setFeedbackError(subscriptionRequired
-                        ? "An active subscription is required to receive Pàrà pronunciation feedback."
+                    setFeedbackError(isSubscriptionRequiredError(error)
+                        ? subscriptionRequiredMessage("para")
                         : apiError.response?.data?.message || "Pàrà comparison failed. Please try again.");
                     setIsProcessingRecord(false);
                     console.error("Pàrà feedback request failed:", error);

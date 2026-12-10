@@ -7,6 +7,7 @@ import {
   type ServerChatMessage,
   type ServerChatUsage,
 } from "@/services/chatBackend";
+import { isSubscriptionRequiredError, subscriptionRequiredMessage } from "@/lib/subscription-gating/subscriptionErrors";
 
 export function useServerChat(userId?: string) {
   const [conversations, setConversations] = useState<ServerChatConversation[]>([]);
@@ -121,7 +122,9 @@ export function useServerChat(userId?: string) {
       return result.reply;
     } catch (cause) {
       if (generation.current === accountGeneration) {
-        setError("Unable to send your message. Please try again.");
+        setError(isSubscriptionRequiredError(cause)
+          ? subscriptionRequiredMessage("ore")
+          : "Unable to send your message. Please try again.");
         try { await refreshUsage(); } catch { /* keep existing quota display */ }
       }
       throw cause;

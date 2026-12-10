@@ -10,6 +10,7 @@ import { FiSearch } from "react-icons/fi";
 import { useUser } from "@/contexts/UserContext";
 import { useCurrentLearnerFirstName } from "@/hooks/useCurrentLearnerFirstName";
 import { useServerChat } from "@/hooks/useServerChat";
+import { isSubscriptionRequiredError, subscriptionRequiredMessage } from "@/lib/subscription-gating/subscriptionErrors";
 import ConversationCard from "@/components/premium/chat-with-ore/conversation-card";
 
 const ChatWithOre = () => {
@@ -124,7 +125,9 @@ const ChatWithOre = () => {
       }
     } catch (cause: any) {
       console.error("Unable to send chat message", cause);
-      if (cause?.response?.status === 429) {
+      if (isSubscriptionRequiredError(cause)) {
+        addAlert("Subscription required", subscriptionRequiredMessage("ore"), "error");
+      } else if (cause?.response?.status === 429) {
         try { await refreshUsage(); } catch { /* leave last known usage */ }
         addAlert("Daily limit reached", "You have used your 30 messages for today.", "error");
       } else {

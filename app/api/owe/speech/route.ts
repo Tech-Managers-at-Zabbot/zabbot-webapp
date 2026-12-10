@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createHmac, randomUUID } from "node:crypto";
+import { isSubscriptionRequired, SUBSCRIPTION_REQUIRED_CODE } from "@/lib/subscription-gating/subscriptionErrors";
 
 // Dedicated Òwe SPEAK route. No other feature may mint an Òwe receipt.
 // Receipts confirm server TTS generation, not playback: the learner must
@@ -30,8 +31,12 @@ export async function POST(request: NextRequest): Promise<Response> {
     });
     if (!check.ok) {
       const status = check.status === 401 ? 401 : check.status === 403 ? 403 : 503;
+      // Preserve the explicit backend denial; other 403s are not subscription evidence.
+      const data = status === 403 ? await check.json().catch(() => null) : null;
       return NextResponse.json(
-        { message: status === 403 ? "Subscription required" : "Unable to verify Òwe access" },
+        isSubscriptionRequired(status, data)
+          ? { message: "Subscription required", code: SUBSCRIPTION_REQUIRED_CODE }
+          : { message: "Unable to verify Òwe access" },
         { status },
       );
     }
