@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from "react";
 import { useAlert } from "next-alert";
-import { useUser } from "@/contexts/UserContext";
+import { useCurrentLearnerFirstName } from "@/hooks/useCurrentLearnerFirstName";
 import Cookies from "js-cookie";
 // import { useDailyLimit } from "@/hooks/useChatDailyLimit";
 
@@ -31,8 +31,7 @@ const InLessonChatWithOreModal: React.FC<InLessonChatWithOreModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const { addAlert } = useAlert();
-  const { userDetails } = useUser();
-  const firstName = userDetails?.firstName || "User";
+  const firstName = useCurrentLearnerFirstName();
   const chatLetter = firstName.charAt(0).toUpperCase();
 
 //   const { callsRemaining, canMakeCall, decrementCalls } = useDailyLimit();
