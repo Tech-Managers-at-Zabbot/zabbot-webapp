@@ -650,3 +650,75 @@ test("trial plan change explains first payment in both directions without changi
   assert.ok(page.includes("{trialChangeNotice ? <p>{trialChangeNotice}</p> : ("));
   assert.ok(page.includes("Your current plan continues until the effective date. No additional free trial."));
 });
+
+test("PROFILE-001: display names follow the current learner's API profile, never the login snapshot", () => {
+  let userDetails = { id: "learner-a", firstName: "Bola" };
+  let profile;
+  const { useCurrentLearnerFirstName } = loadTS("hooks/useCurrentLearnerFirstName.ts", {
+    "@/contexts/UserContext": { useUser: () => ({ userDetails }) },
+    "@/services/generalApi/users/mutation": { useGetSingleUserData: () => ({ data: profile }) },
+  });
+  assert.equal(useCurrentLearnerFirstName(), "User", "no stale login name while loading");
+  profile = { data: { id: "learner-a", firstName: "Bola" } };
+  assert.equal(useCurrentLearnerFirstName(), "Bola");
+  profile = { data: { id: "learner-a", firstName: "Grace" } };
+  assert.equal(useCurrentLearnerFirstName(), "Grace", "updated profile without re-login");
+  assert.equal(useCurrentLearnerFirstName().charAt(0).toUpperCase(), "G");
+  userDetails = { id: "learner-b", firstName: "Other" };
+  assert.equal(useCurrentLearnerFirstName(), "User", "reject previous learner's profile");
+  profile = { data: { id: "learner-b", firstName: "Tunde" } };
+  assert.equal(useCurrentLearnerFirstName(), "Tunde");
+  for (const firstName of [null, undefined, 123, "", "   "]) {
+    profile = { data: { id: "learner-b", firstName } };
+    assert.equal(useCurrentLearnerFirstName(), "User");
+  }
+  profile = { data: { firstName: "Wrong" } };
+  assert.equal(useCurrentLearnerFirstName(), "User", "reject profile without owner ID");
+  profile = { data: { id: "learner-b", firstName: "Tunde" } };
+  userDetails = { id: "", firstName: "Other" };
+  assert.equal(useCurrentLearnerFirstName(), "User", "signed out");
+});
+
+test("PROFILE-001: all three display locations use the shared verified first name", () => {
+  const files = [
+    "app/user-dashboard/page.tsx",
+    "app/premium/chat-with-ore/page.tsx",
+    "components/lessons/contents/InLessonChatWIthOre.tsx",
+  ];
+  for (const file of files) {
+    const source = fs.readFileSync(path.join(root, file), "utf8");
+    assert.ok(source.includes('import { useCurrentLearnerFirstName } from "@/hooks/useCurrentLearnerFirstName";'));
+    assert.ok(source.includes("const firstName = useCurrentLearnerFirstName();"));
+    assert.ok(!source.includes("userDetails?.firstName"));
+    assert.ok(source.includes(file === files[0] ? "{firstName}" : "{chatLetter}"));
+    if (file !== files[0]) assert.ok(source.includes("const chatLetter = firstName.charAt(0).toUpperCase();"));
+  }
+});
+
+test("PROFILE-001: existing profile query stays learner-keyed and name edits invalidate it", async () => {
+  let userId = "learner-a";
+  let queryOptions, mutationOptions;
+  const invalidations = [];
+  const { useGetSingleUserData, useChangeUserNames } = loadTS("services/generalApi/users/mutation.ts", {
+    "@tanstack/react-query": {
+      useQuery: (options) => { queryOptions = options; },
+      useMutation: (options) => { mutationOptions = options; },
+      useQueryClient: () => ({ invalidateQueries: (options) => { invalidations.push(options.queryKey); } }),
+    },
+    "@/contexts/UserContext": { useUser: () => ({ userDetails: { id: userId } }) },
+    "./api": { getSingleUser: () => {}, updateUserNames: () => {} },
+  });
+  useGetSingleUserData();
+  assert.deepEqual(queryOptions.queryKey, ["getSingleUserData", "learner-a"]);
+  assert.equal(queryOptions.enabled, true);
+  assert.equal(queryOptions.refetchOnMount, "always");
+  userId = "learner-b";
+  useGetSingleUserData();
+  assert.deepEqual(queryOptions.queryKey, ["getSingleUserData", "learner-b"]);
+  userId = "";
+  useGetSingleUserData();
+  assert.equal(queryOptions.enabled, false);
+  useChangeUserNames();
+  await mutationOptions.onSuccess();
+  assert.deepEqual(invalidations, [["getSingleUserData"], ["getUserLeaderboard"], ["leaderboard"]]);
+});
