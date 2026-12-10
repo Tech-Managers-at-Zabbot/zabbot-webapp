@@ -6,7 +6,9 @@ import Image from "next/image";
 import { RiCloseLargeLine } from "react-icons/ri";
 import { HiOutlineSpeakerWave } from "react-icons/hi2";
 import { useAlert } from "next-alert";
-import React, { useState, useRef } from "react";
+import { isSubscriptionRequiredError, subscriptionRequiredMessage } from "@/lib/subscription-gating/subscriptionErrors";
+import SubscriptionRequiredNotice from "@/components/general/SubscriptionRequiredNotice";
+import React, { useState, useRef, useEffect } from "react";
 import { X } from "lucide-react";
 import { convertRecordingToWav } from "@/lib/audio/convertRecordingToWav";
 import ParaPointsStatus from "@/components/general/ParaPointsStatus";
@@ -76,6 +78,8 @@ const InLessonRecordWithPara = ({
   const [wavDownloadUrl, setWavDownloadUrl] = useState<string | null>(null);
   const [processedData, setProcessedData] = useState<any>(null);
   const [hasRecorded, setHasRecorded] = useState(false);
+  const [subscriptionNotice, setSubscriptionNotice] = useState<string | null>(null);
+  const noticeGeneration = useRef(0);
   const { addAlert } = useAlert();
   const audioFiles = files.filter((file) => file.contentType === "audio");
   const audioUrl = audioFiles[0]?.filePath;
@@ -89,6 +93,13 @@ const InLessonRecordWithPara = ({
     mutateAsync: getPronunciationFeedback,
     isPending: getFeedbackLoading,
   } = usePronunciationFeedback();
+
+  const audioId = audioFiles[0]?.id;
+  useEffect(() => {
+    noticeGeneration.current += 1;
+    setSubscriptionNotice(null);
+    return () => { noticeGeneration.current += 1; };
+  }, [isOpen, word, audioId]);
 
   if (!isOpen) return null;
 
@@ -120,6 +131,8 @@ const InLessonRecordWithPara = ({
 
   const startRecording = async () => {
     if (speaking || isProcessing || getFeedbackLoading) return;
+    setSubscriptionNotice(null);
+    const requestGeneration = noticeGeneration.current;
     try {
       if (audioRef.current) {
         audioRef.current.pause();
@@ -185,15 +198,13 @@ const InLessonRecordWithPara = ({
             },
             {
               onError: (error: any) => {
-                const subscriptionRequired = error?.response?.status === 403 &&
-                  error?.response?.data?.code === "SUBSCRIPTION_REQUIRED";
-                addAlert(
-                  "Error",
-                  subscriptionRequired
-                    ? "An active subscription is required to receive Pàrà pronunciation feedback."
-                    : error?.response?.data?.message || "Unable to get feedback, try again please",
-                  "error",
-                );
+                if (isSubscriptionRequiredError(error)) {
+                  if (noticeGeneration.current === requestGeneration) {
+                    setSubscriptionNotice(subscriptionRequiredMessage("para"));
+                  }
+                  return;
+                }
+                addAlert("Error", error?.response?.data?.message || "Unable to get feedback, try again please", "error");
               },
             }
           );
@@ -220,7 +231,7 @@ const InLessonRecordWithPara = ({
           }
         } catch (error) {
           // React Query calls the per-mutation onError callback above; avoid
-          // duplicating its subscription alert here.
+          // duplicating its feedback error handling here.
           console.error("Pàrà comparison failed:", error);
         } finally {
           setIsProcessing(false);
@@ -244,6 +255,8 @@ const InLessonRecordWithPara = ({
   };
 
   const handleClose = () => {
+    noticeGeneration.current += 1;
+    setSubscriptionNotice(null);
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current = null;
@@ -396,6 +409,7 @@ const InLessonRecordWithPara = ({
               )}
             </div>
 
+            {subscriptionNotice && <SubscriptionRequiredNotice message={subscriptionNotice} />}
             <div className="flex flex-col sm:flex-row gap-4 mb-6 w-full max-w-md">
               <button
                 onClick={handleListen}

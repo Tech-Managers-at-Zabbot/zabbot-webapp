@@ -10,6 +10,8 @@ import { FiSearch } from "react-icons/fi";
 import { useUser } from "@/contexts/UserContext";
 import { useCurrentLearnerFirstName } from "@/hooks/useCurrentLearnerFirstName";
 import { useServerChat } from "@/hooks/useServerChat";
+import { isSubscriptionRequiredError } from "@/lib/subscription-gating/subscriptionErrors";
+import SubscriptionRequiredNotice from "@/components/general/SubscriptionRequiredNotice";
 import ConversationCard from "@/components/premium/chat-with-ore/conversation-card";
 import { useLogUserStreak } from "@/services/generalApi/users/mutation";
 
@@ -70,7 +72,7 @@ const ChatWithOre = () => {
 
   const {
     conversations, activeId, setActiveId, messages, usage,
-    loading, sending, error, searchTerm, setSearchTerm,
+    loading, sending, error, subscriptionRequired, searchTerm, setSearchTerm,
     start, send, rename, remove, refreshUsage,
   } = useServerChat(userDetails?.id);
 
@@ -111,6 +113,7 @@ const ChatWithOre = () => {
   const sendMessage = async () => {
     const message = inputValue.trim();
     if (!message || chatBusy || sending || loading) return;
+    if (subscriptionRequired) return; // The inline notice already explains the denial.
     if (!canMakeCall) {
       addAlert(
         "Notice",
@@ -131,7 +134,10 @@ const ChatWithOre = () => {
       }
     } catch (cause: any) {
       console.error("Unable to send chat message", cause);
-      if (cause?.response?.status === 429) {
+      if (isSubscriptionRequiredError(cause)) {
+        // useServerChat owns the inline notice; do not duplicate it with a toast.
+        return;
+      } else if (cause?.response?.status === 429) {
         try { await refreshUsage(); } catch { /* leave last known usage */ }
         addAlert("Daily limit reached", "You have used your 30 messages for today.", "error");
       } else {
@@ -250,7 +256,7 @@ const ChatWithOre = () => {
                     </div>
                   )}
 
-                  {error && (
+                  {error && !subscriptionRequired && (
                     <p className="text-red-300 mt-4" role="alert">
                       {error}
                     </p>
@@ -373,6 +379,8 @@ const ChatWithOre = () => {
                     </p>
                   </div>
                 )}
+
+                {subscriptionRequired && error && <SubscriptionRequiredNotice message={error} />}
 
                 {/* Input box */}
                 <div className={`flex items-center p-4 border rounded-lg mt-5 w-full ${

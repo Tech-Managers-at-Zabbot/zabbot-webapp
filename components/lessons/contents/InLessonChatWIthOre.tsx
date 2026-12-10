@@ -1,10 +1,12 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useAlert } from "next-alert";
 import { useCurrentLearnerFirstName } from "@/hooks/useCurrentLearnerFirstName";
 import Cookies from "js-cookie";
+import { isSubscriptionRequired, subscriptionRequiredMessage } from "@/lib/subscription-gating/subscriptionErrors";
+import SubscriptionRequiredNotice from "@/components/general/SubscriptionRequiredNotice";
 // import { useDailyLimit } from "@/hooks/useChatDailyLimit";
 
 interface InLessonChatWithOreModalProps {
@@ -30,6 +32,8 @@ const InLessonChatWithOreModal: React.FC<InLessonChatWithOreModalProps> = ({
   const [inputValue, setInputValue] = useState("");
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [subscriptionNotice, setSubscriptionNotice] = useState<string | null>(null);
+  const noticeGeneration = useRef(0);
   const { addAlert } = useAlert();
   const firstName = useCurrentLearnerFirstName();
   const chatLetter = firstName.charAt(0).toUpperCase();
@@ -46,6 +50,12 @@ const InLessonChatWithOreModal: React.FC<InLessonChatWithOreModalProps> = ({
     //   sendInitialMessage(initialQuestion);
     }
   }, [isOpen, word]);
+
+  useEffect(() => {
+    noticeGeneration.current += 1;
+    setSubscriptionNotice(null);
+    return () => { noticeGeneration.current += 1; };
+  }, [isOpen, word, contentId]);
 
 //   const sendInitialMessage = async (message: string) => {
 //     if (!canMakeCall) {
@@ -117,6 +127,8 @@ const sendMessage = async () => {
     return;
   }
 
+  setSubscriptionNotice(null);
+  const requestGeneration = noticeGeneration.current;
   const userMessage: Message = { role: "user", content: inputValue };
   setMessages((prev) => [...prev, userMessage]);
   setInputValue("");
@@ -134,6 +146,12 @@ const sendMessage = async () => {
     });
     const data = await res.json();
     if (!res.ok) {
+      if (isSubscriptionRequired(res.status, data)) {
+        if (noticeGeneration.current === requestGeneration) {
+          setSubscriptionNotice(subscriptionRequiredMessage("ore"));
+        }
+        return;
+      }
       throw new Error(data?.code || data?.error || "Chat unavailable");
     }
     const reply =
@@ -256,6 +274,7 @@ const sendMessage = async () => {
 
         {/* Input Area */}
         <div className="p-6 border-t border-blue-500">
+          {subscriptionNotice && <SubscriptionRequiredNotice message={subscriptionNotice} />}
           <div className="flex items-center p-4 border border-blue-500 rounded-lg bg-white">
             <div className="flex-shrink-0">
               <svg
