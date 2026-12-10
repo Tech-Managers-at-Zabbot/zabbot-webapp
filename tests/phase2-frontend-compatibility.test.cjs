@@ -577,11 +577,18 @@ test("confirmed cancellation updates only matching cached subscription and refre
   assert.deepEqual(invalidated.slice(-2), ["getUserSubscriptionListing", "getUserPaymentHistory"]);
 });
 
-test("temporarily hide Change Plan while preserving Subscribe and cancellation actions", () => {
+test("restore Change Plan only for eligible recurring subscriptions", () => {
   const page = fs.readFileSync(path.join(root, "app/user-settings/page.tsx"), "utf8");
   assert.match(page, /const showSubscribeButton = currentPlan === "no-subscription";/);
   assert.match(page, /\{showSubscribeButton && \([\s\S]*?onClick=\{openSubscriptionModal\}[\s\S]*?>Subscribe<\/div>/);
-  assert.doesNotMatch(page, /<span>Change Plan<\/span>|MdOutlinePublishedWithChanges/);
+  assert.match(page, /const recurringActive = .*status === "active"/);
+  assert.match(page, /matchingOptions\?\.eligible === true/);
+  assert.match(page, /matchingOptions\.offer\.currentPlan === currentPlan/);
+  assert.match(page, /\{showChangePlan && \(/);
+  assert.match(page, /schedulePlanChange\(id, offer\.targetPlan\)/);
+  assert.match(page, /matchingOptions\?\.scheduled/);
+  assert.match(page, /Due today:/);
+  assert.match(page, /No additional free trial/);
   assert.match(page, /const showCancellationButton = currentPlan !== "no-subscription" && currentPlan !== "lifetime" && !isCancelling;/);
   assert.match(page, /\{showCancellationButton && \(/);
 });
