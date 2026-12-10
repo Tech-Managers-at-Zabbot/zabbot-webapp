@@ -5,6 +5,8 @@ import Head from "next/head";
 import Image from 'next/image';
 import { defaultDiacriticText } from './constants'
 import axiosInstance from '@/services/axiosInstance';
+import { isSubscriptionRequired, subscriptionRequiredMessage } from "@/lib/subscription-gating/subscriptionErrors";
+import SubscriptionRequiredNotice from "@/components/general/SubscriptionRequiredNotice";
 
 const ListenWithOwe = () => {
     const [searchTerm, setSearchTerm] = useState('');
@@ -20,6 +22,7 @@ const ListenWithOwe = () => {
     const [audioUrl, setAudioUrl] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
     const [pointsNotice, setPointsNotice] = useState<string | null>(null);
+    const [speechError, setSpeechError] = useState<string | null>(null);
     const [hoveredHistoryItem, setHoveredHistoryItem] = useState<string | null>(null);
 
     useEffect(() => {
@@ -76,6 +79,7 @@ useEffect(() => {
     };
 
     const handleSpeak = async () => {
+        setSpeechError(null);
         setPointsNotice(null);
         setLoading(true);
         setAudioUrl(null);
@@ -90,6 +94,10 @@ useEffect(() => {
                 }),
             });
             if (!res.ok) {
+                const data = await res.json().catch(() => null);
+                if (isSubscriptionRequired(res.status, data)) {
+                    setSpeechError(subscriptionRequiredMessage("owe"));
+                }
                 console.error("Òwe SPEAK generation failed", res.status);
                 return;
             }
@@ -284,6 +292,7 @@ useEffect(() => {
                                         <input type="checkbox" checked={useMarkedText} onChange={() => setUseMarkedText(!useMarkedText)} className="mr-1" />
                                         <span>{useMarkedText ? "✔ Tone-marked" : "✘ Original input"}</span>
                                     </div>
+                                    {speechError && <SubscriptionRequiredNotice message={speechError} />}
                                     <div>
                                         {speaking && (<div className='text-white text-l flex p-2'><Image src='/general/song-icon.svg' alt="song-icon" height={15} width={15} /> Playing audio. </div>)}
 
