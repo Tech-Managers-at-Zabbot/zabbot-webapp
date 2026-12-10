@@ -3,6 +3,7 @@
 
 import React, { ReactElement, useEffect, useState } from "react";
 import Head from "next/head";
+import { formatPlanChangeNotice } from "@/lib/payment/planChangeNotice";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { getPlanChangeOptions, schedulePlanChange, type PlanChangeOffer } from "@/services/payment/stripe/api";
 import { GoPerson } from "react-icons/go";
@@ -84,7 +85,7 @@ const UserSettings = () => {
     mutationFn: ({id, offer}: {id: string; offer: PlanChangeOffer}) => schedulePlanChange(id, offer.targetPlan),
     onSuccess: async (result) => {
       setChangeOffer(null);
-      setChangeNotice(`Plan change scheduled to ${result.targetPlan} on ${new Date(result.effectiveAt).toLocaleDateString("en-US", {month: "long", day: "numeric", year: "numeric", timeZone: "UTC"})}.`);
+      setChangeNotice(formatPlanChangeNotice(result.currentPlan, result.targetPlan, result.effectiveAt));
       await options.refetch();
     },
     onError: async () => {
@@ -380,7 +381,7 @@ const UserSettings = () => {
               </div>
 
               {recurringActive && matchingOptions?.scheduled && (
-                <p className="text-[#1671D9]">Plan change scheduled to {matchingOptions.scheduled.targetPlan} on {new Date(matchingOptions.scheduled.effectiveAt).toLocaleDateString("en-US", {month: "long", day: "numeric", year: "numeric", timeZone: "UTC"})}.</p>
+                <p className="text-[#1671D9]">{formatPlanChangeNotice(currentPlan, matchingOptions.scheduled.targetPlan, matchingOptions.scheduled.effectiveAt)}</p>
               )}
               {recurringActive && changeNotice && !matchingOptions?.scheduled && <p role="status">{changeNotice}</p>}
               {changeError && <p role="alert">{changeError}</p>}
