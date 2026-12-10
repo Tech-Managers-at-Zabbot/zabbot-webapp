@@ -72,15 +72,19 @@ const UserSettings = () => {
   const subscriptionId = subscriptionListing?.data?.id;
   const recurringActive = !!userProfile?.data?.id && subscriptionListing?.data?.userId === userProfile.data.id && subscriptionListing?.data?.status === "active" &&
     (currentPlan === "monthly" || currentPlan === "annual") && !!subscriptionId;
+  const recurringBilling = recurringActive || (!!userProfile?.data?.id && subscriptionListing?.data?.userId === userProfile.data.id &&
+    subscriptionListing?.data?.status === "cancelling" && (currentPlan === "monthly" || currentPlan === "annual") && !!subscriptionId);
   const options = useQuery({
     queryKey: ["planChangeOptions", userProfile?.data?.id, subscriptionId],
     queryFn: getPlanChangeOptions,
-    enabled: menuKeyword === "payment" && recurringActive && !!userProfile?.data?.id && subscriptionListing?.data?.userId === userProfile.data.id,
+    enabled: menuKeyword === "payment" && recurringBilling && !!userProfile?.data?.id && subscriptionListing?.data?.userId === userProfile.data.id,
     refetchOnMount: "always",
     refetchOnWindowFocus: true,
     retry: false,
   });
-  const matchingOptions = options.data?.subscriptionId === subscriptionId ? options.data : undefined;
+  const matchingOptions = recurringBilling && options.data?.subscriptionId === subscriptionId ? options.data : undefined;
+  const actualPrice = !options.isError && matchingOptions?.currentRecurringPrice?.plan === currentPlan
+    ? matchingOptions.currentRecurringPrice : null;
   const changeMutation = useMutation({
     mutationFn: ({id, offer}: {id: string; offer: PlanChangeOffer}) => schedulePlanChange(id, offer.targetPlan),
     onSuccess: async (result) => {
@@ -333,12 +337,12 @@ const UserSettings = () => {
                 )}
                 {currentPlan === "monthly" && (
                   <div>
-                    <SubscriptionMonthly cancellationMessage={cancellationMessage} />
+                    <SubscriptionMonthly cancellationMessage={cancellationMessage} recurringPrice={actualPrice} />
                   </div>
                 )}
                 {currentPlan === "annual" && (
                   <div>
-                    <SubscriptionAnnual cancellationMessage={cancellationMessage} />
+                    <SubscriptionAnnual cancellationMessage={cancellationMessage} recurringPrice={actualPrice} />
                   </div>
                 )}
                 {currentPlan === "lifetime" && (

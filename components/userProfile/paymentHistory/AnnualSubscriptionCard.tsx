@@ -1,13 +1,17 @@
 import React from "react";
+import { formatRecurringBillingPrice } from "@/lib/payment/recurringBillingPrice";
+import type { CurrentRecurringPrice } from "@/services/payment/stripe/api";
 
 interface SubscriptionAnnualProps {
   className?: string;
   cancellationMessage?: string;
+  recurringPrice?: CurrentRecurringPrice | null;
 }
 
 const SubscriptionAnnual: React.FC<SubscriptionAnnualProps> = ({
   className = "",
   cancellationMessage,
+  recurringPrice,
 }) => {
   return (
     <div
@@ -29,7 +33,7 @@ const SubscriptionAnnual: React.FC<SubscriptionAnnualProps> = ({
           </h2>
 
           <div className="mb-2 sm:mb-4 flex items-baseline text-[#EE9705]">
-            <span className="text-2xl sm:text-3xl md:text-4xl font-bold">US$112.50/</span>
+            <span className="text-2xl sm:text-3xl md:text-4xl font-bold">{formatRecurringBillingPrice(recurringPrice, "annual")}</span>
             <span className="text-lg sm:text-xl md:text-2xl font-semibold ml-1 sm:ml-2">
               year
             </span>

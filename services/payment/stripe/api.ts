@@ -18,7 +18,13 @@ export interface PlanChangeOffer {
   nextPaymentAmount: number;
   currency: string;
 }
+export interface CurrentRecurringPrice {
+  plan: RecurringPlan;
+  amount: number;
+  currency: string;
+}
 export interface PlanChangeOptions {
+  currentRecurringPrice?: CurrentRecurringPrice | null;
   subscriptionId: string | null;
   eligible: boolean;
   offer: PlanChangeOffer | null;
