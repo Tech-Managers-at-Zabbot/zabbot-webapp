@@ -546,7 +546,7 @@ test("billing cancellation display preserves payment history and prevents repeat
   for (const [card, original] of [["Annual", "Renews once a year."], ["Monthly", "Pause, Stop or Change plan anytime."]]) {
     const source = fs.readFileSync(path.join(root, "components/userProfile/paymentHistory", card + "SubscriptionCard.tsx"), "utf8");
     assert.ok(source.includes('cancellationMessage ?? "' + original + '"'));
-    assert.ok(page.includes("<Subscription" + card + " cancellationMessage={cancellationMessage} />"));
+    assert.ok(page.includes("<Subscription" + card + " cancellationMessage={cancellationMessage} recurringPrice={actualPrice} />"));
   }
 });
 
@@ -854,5 +854,23 @@ test("SUB-UX-001: Òwe proxy forwards only explicit subscription denial and neve
       if (saved[key] === undefined) delete process.env[key];
       else process.env[key] = saved[key];
     }
+  }
+});
+
+test("R4-002 recurring billing cards display verified contracted price, never catalogue fallback", () => {
+  const { formatRecurringBillingPrice } = loadTS("lib/payment/recurringBillingPrice.ts");
+  assert.equal(formatRecurringBillingPrice({plan:"monthly",amount:9.99,currency:"USD"},"monthly"),"US$9.99/");
+  assert.equal(formatRecurringBillingPrice({plan:"monthly",amount:12.5,currency:"USD"},"monthly"),"US$12.50/");
+  assert.equal(formatRecurringBillingPrice({plan:"annual",amount:69.99,currency:"USD"},"annual"),"US$69.99/");
+  assert.equal(formatRecurringBillingPrice({plan:"annual",amount:112.5,currency:"USD"},"annual"),"US$112.50/");
+  for (const value of [null,undefined,{plan:"annual",amount:112.5,currency:"USD"},{plan:"monthly",amount:NaN,currency:"USD"},{plan:"monthly",amount:-1,currency:"USD"}]) assert.equal(formatRecurringBillingPrice(value,"monthly"),"Price unavailable");
+  const page = fs.readFileSync(path.join(root,"app/user-settings/page.tsx"),"utf8");
+  assert.ok(page.includes("recurringBilling && options.data?.subscriptionId === subscriptionId"));
+  assert.ok(page.includes("!options.isError && matchingOptions?.currentRecurringPrice?.plan === currentPlan"));
+  assert.ok(page.includes('subscriptionListing?.data?.status === "cancelling"'));
+  for(const card of ["Monthly","Annual"]) {
+    const source=fs.readFileSync(path.join(root,"components/userProfile/paymentHistory",card+"SubscriptionCard.tsx"),"utf8");
+    assert.ok(source.includes("formatRecurringBillingPrice(recurringPrice"));
+    assert.doesNotMatch(source,/US\$12\.50\/|US\$112\.50\//);
   }
 });
