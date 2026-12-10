@@ -633,3 +633,20 @@ test("flashcard award refresh invalidates every points view only on confirmed aw
   const page = fs.readFileSync(path.join(root, "app/flashcards/flash-cards/page.tsx"), "utf8");
   assert.match(page, /if \(result\.data\?\.data\?\.accepted\) \{\s*revealedPointsCards\.current\.add\(flashcardId\);\s*void refreshFlashcardAwardQueries\(queryClient, result\.data\.data\)/);
 });
+
+test("trial plan change explains first payment in both directions without changing paid copy", () => {
+  const { formatTrialPlanChangeNotice } = loadTS("lib/payment/planChangeNotice.ts");
+  const end = "2026-12-17T00:25:20Z";
+  const now = Date.parse("2026-12-10T00:25:20Z");
+  const offer = { currentPlan: "annual", targetPlan: "monthly", effectiveAt: end, firstPaymentAt: end, currency: "USD", nextPaymentAmount: 12.5 };
+  assert.equal(formatTrialPlanChangeNotice(offer, end, now), "Your Annual subscription is currently within its free trial period, which ends on December 17, 2026. Your Monthly subscription will begin on that date, and your first payment will be US$12.50.");
+  assert.equal(formatTrialPlanChangeNotice({...offer, currentPlan: "monthly", targetPlan: "annual", nextPaymentAmount: 112.5}, end, now), "Your Monthly subscription is currently within its free trial period, which ends on December 17, 2026. Your Annual subscription will begin on that date, and your first payment will be US$112.50.");
+  for (const trial of [null, undefined, "", "invalid", "2026-12-09T00:00:00Z", "2026-12-18T00:00:00Z"]) assert.equal(formatTrialPlanChangeNotice(offer, trial, now), null);
+  assert.equal(formatTrialPlanChangeNotice(offer, end, Date.parse(end)), null);
+  assert.equal(formatTrialPlanChangeNotice({...offer, effectiveAt: "2027-12-17T00:25:20Z", firstPaymentAt: "2027-12-17T00:25:20Z"}, end, now), null);
+  assert.equal(formatTrialPlanChangeNotice({...offer, firstPaymentAt: "2027-12-17T00:25:20Z"}, end, now), null);
+  const page = fs.readFileSync(path.join(root, "app/user-settings/page.tsx"), "utf8");
+  assert.ok(page.includes("formatTrialPlanChangeNotice(changeOffer, subscriptionListing?.data?.trialEndsAt)"));
+  assert.ok(page.includes("{trialChangeNotice ? <p>{trialChangeNotice}</p> : ("));
+  assert.ok(page.includes("Your current plan continues until the effective date. No additional free trial."));
+});
