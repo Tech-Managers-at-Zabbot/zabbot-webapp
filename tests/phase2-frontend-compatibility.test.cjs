@@ -613,3 +613,23 @@ test("scheduled plan change notices use identical approved wording and full UTC 
     assert.equal(formatPlanChangeNotice(from, to, "2026-12-17T00:25:20Z"), "Your subscription is scheduled to change from " + label + " on December 17, 2026. You will continue to enjoy all your subscription benefits until then, with no additional charge today.");
   }
 });
+
+test("flashcard award refresh invalidates every points view only on confirmed award", async () => {
+  const { refreshFlashcardAwardQueries } = loadTS("lib/points/refreshFlashcardAwardQueries.ts");
+  const calls = [];
+  const client = {
+    cancelQueries: async ({queryKey}) => { calls.push(["cancel", ...queryKey]); },
+    invalidateQueries: async ({queryKey}) => { calls.push(["invalidate", ...queryKey]); },
+  };
+  for (const result of [undefined, {}, {accepted: false, awarded: true}, {accepted: true, awarded: false}, {accepted: true}]) {
+    await refreshFlashcardAwardQueries(client, result);
+  }
+  assert.deepEqual(calls, []);
+  await refreshFlashcardAwardQueries(client, {accepted: true, awarded: true});
+  assert.deepEqual(calls, [
+    ["cancel", "leaderboard"], ["cancel", "getUserLeaderboard"], ["cancel", "my-points"],
+    ["invalidate", "leaderboard"], ["invalidate", "getUserLeaderboard"], ["invalidate", "my-points"],
+  ]);
+  const page = fs.readFileSync(path.join(root, "app/flashcards/flash-cards/page.tsx"), "utf8");
+  assert.match(page, /if \(result\.data\?\.data\?\.accepted\) \{\s*revealedPointsCards\.current\.add\(flashcardId\);\s*void refreshFlashcardAwardQueries\(queryClient, result\.data\.data\)/);
+});
