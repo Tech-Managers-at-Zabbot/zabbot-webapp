@@ -500,7 +500,8 @@ const UserSettings = () => {
               <p>Change from {changeOffer.currentPlan} to {changeOffer.targetPlan} on {new Date(changeOffer.effectiveAt).toLocaleDateString("en-US", {month: "long", day: "numeric", year: "numeric", timeZone: "UTC"})}.</p>
             )}
             <p>Due today: {changeOffer.currency} {changeOffer.amountDueToday.toFixed(2)}</p>
-            <p>Next payment: {changeOffer.currency} {changeOffer.nextPaymentAmount.toFixed(2)} on {new Date(changeOffer.firstPaymentAt).toLocaleDateString("en-US", {month: "long", day: "numeric", year: "numeric", timeZone: "UTC"})}.</p>
+            <p>{changeOffer.automaticTaxEnabled === false ? "Next payment:" : "Next plan price:"} {changeOffer.currency} {changeOffer.nextPaymentAmount.toFixed(2)} on {new Date(changeOffer.firstPaymentAt).toLocaleDateString("en-US", {month: "long", day: "numeric", year: "numeric", timeZone: "UTC"})}.</p>
+            {changeOffer.automaticTaxEnabled !== false && <p>Applicable taxes will be calculated by Stripe at billing. Your final payment may differ from the displayed plan price.</p>}
             <p>{trialChangeNotice ? "No additional free trial." : "Your current plan continues until the effective date. No additional free trial."}</p>
             <button className="rounded-lg bg-[#1671D9] text-white px-4 py-3 disabled:opacity-50"
               disabled={!showChangePlan || subscriptionCancellationLoading || changeMutation.isPending}
