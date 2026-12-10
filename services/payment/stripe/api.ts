@@ -7,3 +7,31 @@ export const createCheckoutSession = async (subscriptionType: string) => {
   );
   return response.data;
 };
+
+export type RecurringPlan = "monthly" | "annual";
+export interface PlanChangeOffer {
+  currentPlan: RecurringPlan;
+  targetPlan: RecurringPlan;
+  effectiveAt: string;
+  firstPaymentAt: string;
+  amountDueToday: number;
+  nextPaymentAmount: number;
+  currency: string;
+}
+export interface PlanChangeOptions {
+  subscriptionId: string | null;
+  eligible: boolean;
+  offer: PlanChangeOffer | null;
+  scheduled: { scheduleId: string; targetPlan: RecurringPlan; effectiveAt: string } | null;
+}
+export const getPlanChangeOptions = async (): Promise<PlanChangeOptions> => {
+  const response = await axiosInstance.get("/payments/payment-services/stripe/plan-change-options");
+  return response.data.data;
+};
+export const schedulePlanChange = async (subscriptionId: string, subscriptionType: RecurringPlan) => {
+  const response = await axiosInstance.post(
+    "/payments/payment-services/stripe/schedule-plan-change/" + encodeURIComponent(subscriptionId),
+    { subscriptionType }
+  );
+  return response.data.data as PlanChangeOffer & { scheduleId: string };
+};
