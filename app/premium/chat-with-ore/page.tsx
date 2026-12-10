@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { useAlert } from "next-alert";
 import { FiSearch } from "react-icons/fi";
 import { useUser } from "@/contexts/UserContext";
+import { useCurrentLearnerFirstName } from "@/hooks/useCurrentLearnerFirstName";
 import { useServerChat } from "@/hooks/useServerChat";
 import ConversationCard from "@/components/premium/chat-with-ore/conversation-card";
 import { useLogUserStreak } from "@/services/generalApi/users/mutation";
@@ -19,7 +20,7 @@ const ChatWithOre = () => {
   const [response, setResponse] = useState("");
   const { addAlert } = useAlert();
   const { userDetails } = useUser();
-  const firstName = userDetails?.firstName || "User";
+  const firstName = useCurrentLearnerFirstName();
   const chatLetter = firstName.charAt(0).toUpperCase();
 
   const { mutate: logUserStreak } = useLogUserStreak();

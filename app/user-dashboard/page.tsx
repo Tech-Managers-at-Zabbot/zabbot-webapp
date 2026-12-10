@@ -3,6 +3,7 @@ import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import Head from "next/head";
 import { useUser } from "@/contexts/UserContext";
+import { useCurrentLearnerFirstName } from "@/hooks/useCurrentLearnerFirstName";
 import { useTheme } from "@/contexts/ThemeProvider";
 import SettingsBreadcrumb from "@/components/dashboard/SettingsBreadcrumb";
 import { usePageLanguage } from "@/contexts/LanguageContext";
@@ -30,6 +31,7 @@ const Dashboard = () => {
   const [logoUrl, setLogoUrl] = useState("/general/zabbot-logo-blue.svg");
   const [greeting, setGreeting] = useState("");
   const { userDetails } = useUser();
+  const firstName = useCurrentLearnerFirstName();
 
   const { getPageText, isPageLoading: isLanguageLoading } =
     usePageLanguage("userDashboard");
@@ -245,7 +247,7 @@ const Dashboard = () => {
                     <span className="text-[12px] sm:text-[18px] md:text-[20px] lg:text-[28px]">
                       {greeting}
                     </span>{" "}
-                    {userDetails?.firstName || "User"}
+                    {firstName}
                   </span>
 
                   <span
