@@ -7,7 +7,6 @@ import { GoPerson } from "react-icons/go";
 import { IoMdNotificationsOutline, IoMdClose } from "react-icons/io";
 import { LuWallet, LuTrophy } from "react-icons/lu";
 import MyPointsCard from "@/components/dashboard/MyPointsCard";
-import { MdOutlinePublishedWithChanges } from "react-icons/md";
 import { SlBell } from "react-icons/sl";
 import { useSearchParams } from "next/navigation";
 import UserProfileDetailsComponent from "@/components/userProfile/profile/UserProfileDetailsCard";
@@ -66,10 +65,22 @@ const UserSettings = () => {
 
   const openSubscriptionModal = () => setSubScriptionModalOpen(true);
 
+  const isCancelling = subscriptionListing?.data?.status === "cancelling";
+  const endDate = subscriptionListing?.data?.endDate;
+  const accessEnd = typeof endDate === "string" ? new Date(endDate) : null;
+  const cancellationMessage = isCancelling
+    ? accessEnd && Number.isFinite(accessEnd.getTime())
+      ? `CANCELLING — Access until ${accessEnd.toLocaleDateString("en-US", {
+          month: "long", day: "numeric", year: "numeric", timeZone: "UTC",
+        })}. Your subscription will not renew.`
+      : "CANCELLING — Access until the end of your current subscription period. Your subscription will not renew."
+    : undefined;
+
   const handleSubscriptionCancellation = () => {
     if (
       subscriptionListing?.data?.id &&
       confirmSubCancellation &&
+      !isCancelling &&
       !subscriptionCancellationLoading
     ) {
       subscriptionCancellation(subscriptionListing?.data?.id, {
@@ -78,7 +89,7 @@ const UserSettings = () => {
     }
   }
 
-  const showCancellationButton = currentPlan !== "no-subscription" && currentPlan !== "lifetime";
+  const showCancellationButton = currentPlan !== "no-subscription" && currentPlan !== "lifetime" && !isCancelling;
 
   const columns = [
     {
@@ -160,7 +171,8 @@ const UserSettings = () => {
       : []),
   ];
 
-  const hideButton = currentPlan !== "lifetime";
+  // Plan changes are unavailable until the coordinated transition flow is ready.
+  const showSubscribeButton = currentPlan === "no-subscription";
 
   return (
     <div className="min-h-screen font-[Lexend] z-50">
@@ -255,12 +267,12 @@ const UserSettings = () => {
                 )}
                 {currentPlan === "monthly" && (
                   <div>
-                    <SubscriptionMonthly />
+                    <SubscriptionMonthly cancellationMessage={cancellationMessage} />
                   </div>
                 )}
                 {currentPlan === "annual" && (
                   <div>
-                    <SubscriptionAnnual />
+                    <SubscriptionAnnual cancellationMessage={cancellationMessage} />
                   </div>
                 )}
                 {currentPlan === "lifetime" && (
@@ -272,7 +284,7 @@ const UserSettings = () => {
 
               {/* Subscription Actions */}
               <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 w-full">
-                {hideButton && (
+                {showSubscribeButton && (
                   < div className="max-w-[320px] w-full">
                     <InAppButton
                       background="#1671D9"
@@ -283,14 +295,7 @@ const UserSettings = () => {
                       onClick={openSubscriptionModal}
                     >
                       <div>
-                        {currentPlan !== "no-subscription" ? (
-                          <div className="flex items-center justify-center gap-2">
-                            <MdOutlinePublishedWithChanges size={20} />
-                            <span>Change Plan</span>
-                          </div>
-                        ) : (
-                          <div className="p-2">Subscribe</div>
-                        )}
+                        <div className="p-2">Subscribe</div>
                       </div>
                     </InAppButton>
                   </div>

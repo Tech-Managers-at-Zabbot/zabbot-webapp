@@ -2,10 +2,12 @@ import React from "react";
 
 interface SubscriptionAnnualProps {
   className?: string;
+  cancellationMessage?: string;
 }
 
 const SubscriptionAnnual: React.FC<SubscriptionAnnualProps> = ({
   className = "",
+  cancellationMessage,
 }) => {
   return (
     <div
@@ -34,7 +36,7 @@ const SubscriptionAnnual: React.FC<SubscriptionAnnualProps> = ({
           </div>
 
           <p className="text-[#6A7282] text-sm sm:text-base md:text-lg font-normal leading-snug sm:leading-[140%] md:leading-[150%]">
-            Renews once a year.
+            {cancellationMessage ?? "Renews once a year."}
           </p>
         </div>
 
