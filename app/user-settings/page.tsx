@@ -84,7 +84,7 @@ const UserSettings = () => {
     mutationFn: ({id, offer}: {id: string; offer: PlanChangeOffer}) => schedulePlanChange(id, offer.targetPlan),
     onSuccess: async (result) => {
       setChangeOffer(null);
-      setChangeNotice(`Plan change scheduled to ${result.targetPlan} on ${new Date(result.effectiveAt).toLocaleDateString("en-US", {timeZone:"UTC"})}.`);
+      setChangeNotice(`Plan change scheduled to ${result.targetPlan} on ${new Date(result.effectiveAt).toLocaleDateString("en-US", {month: "long", day: "numeric", year: "numeric", timeZone: "UTC"})}.`);
       await options.refetch();
     },
     onError: async () => {
@@ -380,7 +380,7 @@ const UserSettings = () => {
               </div>
 
               {recurringActive && matchingOptions?.scheduled && (
-                <p className="text-[#1671D9]">Plan change scheduled to {matchingOptions.scheduled.targetPlan} on {new Date(matchingOptions.scheduled.effectiveAt).toLocaleDateString("en-US", {timeZone:"UTC"})}.</p>
+                <p className="text-[#1671D9]">Plan change scheduled to {matchingOptions.scheduled.targetPlan} on {new Date(matchingOptions.scheduled.effectiveAt).toLocaleDateString("en-US", {month: "long", day: "numeric", year: "numeric", timeZone: "UTC"})}.</p>
               )}
               {recurringActive && changeNotice && !matchingOptions?.scheduled && <p role="status">{changeNotice}</p>}
               {changeError && <p role="alert">{changeError}</p>}
@@ -462,9 +462,9 @@ const UserSettings = () => {
         {changeOffer && (
           <div className="p-6 space-y-4">
             <h2 className="text-xl font-semibold">Confirm plan change</h2>
-            <p>Change from {changeOffer.currentPlan} to {changeOffer.targetPlan} on {new Date(changeOffer.effectiveAt).toLocaleDateString("en-US", {timeZone:"UTC"})}.</p>
+            <p>Change from {changeOffer.currentPlan} to {changeOffer.targetPlan} on {new Date(changeOffer.effectiveAt).toLocaleDateString("en-US", {month: "long", day: "numeric", year: "numeric", timeZone: "UTC"})}.</p>
             <p>Due today: {changeOffer.currency} {changeOffer.amountDueToday.toFixed(2)}</p>
-            <p>Next payment: {changeOffer.currency} {changeOffer.nextPaymentAmount.toFixed(2)} on {new Date(changeOffer.firstPaymentAt).toLocaleDateString("en-US", {timeZone:"UTC"})}.</p>
+            <p>Next payment: {changeOffer.currency} {changeOffer.nextPaymentAmount.toFixed(2)} on {new Date(changeOffer.firstPaymentAt).toLocaleDateString("en-US", {month: "long", day: "numeric", year: "numeric", timeZone: "UTC"})}.</p>
             <p>Your current plan continues until the effective date. No additional free trial.</p>
             <button className="rounded-lg bg-[#1671D9] text-white px-4 py-3 disabled:opacity-50"
               disabled={!showChangePlan || subscriptionCancellationLoading || changeMutation.isPending}

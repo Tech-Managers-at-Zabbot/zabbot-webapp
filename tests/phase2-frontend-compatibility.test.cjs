@@ -592,3 +592,14 @@ test("restore Change Plan only for eligible recurring subscriptions", () => {
   assert.match(page, /const showCancellationButton = currentPlan !== "no-subscription" && currentPlan !== "lifetime" && !isCancelling;/);
   assert.match(page, /\{showCancellationButton && \(/);
 });
+
+test("plan change dates use full month names and preserve UTC billing dates", () => {
+  const page = fs.readFileSync(path.join(root, "app/user-settings/page.tsx"), "utf8");
+  for (const field of ["result.effectiveAt", "matchingOptions.scheduled.effectiveAt", "changeOffer.effectiveAt", "changeOffer.firstPaymentAt"]) {
+    const expression = 'new Date(' + field + ').toLocaleDateString("en-US", {month: "long", day: "numeric", year: "numeric", timeZone: "UTC"})';
+    assert.ok(page.includes(expression), field + " must display an unambiguous date");
+  }
+  const options = {month: "long", day: "numeric", year: "numeric", timeZone: "UTC"};
+  assert.equal(new Date("2026-12-17T00:25:20Z").toLocaleDateString("en-US", options), "December 17, 2026");
+  assert.equal(new Date("2027-02-03T00:00:00Z").toLocaleDateString("en-US", options), "February 3, 2027");
+});
