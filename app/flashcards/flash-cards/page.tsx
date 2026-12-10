@@ -7,6 +7,8 @@ import InAppButton from "@/components/InAppButton";
 import Head from "next/head";
 import { useEffect, useRef, useState } from "react";
 import axiosInstance from "@/services/axiosInstance";
+import { useQueryClient } from "@tanstack/react-query";
+import { refreshFlashcardAwardQueries } from "@/lib/points/refreshFlashcardAwardQueries";
 import { FaArrowRightLong } from "react-icons/fa6";
 import { RxCornerTopLeft } from "react-icons/rx";
 import { RxCornerTopRight } from "react-icons/rx";
@@ -274,6 +276,7 @@ const DetailsCard: React.FC<DetailsCardProps> = ({
 
 
 const Flashcards = () => {
+  const queryClient = useQueryClient();
   const [nextCardLoading, setNextCardLoading] = useState(false);
   const { userDetails } = useUser();
   const learnerId: string = userDetails?.id || "";
@@ -348,6 +351,8 @@ const Flashcards = () => {
         );
         if (result.data?.data?.accepted) {
           revealedPointsCards.current.add(flashcardId);
+          void refreshFlashcardAwardQueries(queryClient, result.data.data).catch(error =>
+            console.error("Unable to refresh flashcard points", error));
           return;
         }
         const retryAfterMs = Number(result.data?.data?.retryAfterMs || 0);

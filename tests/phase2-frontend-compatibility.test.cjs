@@ -585,3 +585,23 @@ test("temporarily hide Change Plan while preserving Subscribe and cancellation a
   assert.match(page, /const showCancellationButton = currentPlan !== "no-subscription" && currentPlan !== "lifetime" && !isCancelling;/);
   assert.match(page, /\{showCancellationButton && \(/);
 });
+
+test("flashcard award refresh invalidates every points view only on confirmed award", async () => {
+  const { refreshFlashcardAwardQueries } = loadTS("lib/points/refreshFlashcardAwardQueries.ts");
+  const calls = [];
+  const client = {
+    cancelQueries: async ({queryKey}) => { calls.push(["cancel", ...queryKey]); },
+    invalidateQueries: async ({queryKey}) => { calls.push(["invalidate", ...queryKey]); },
+  };
+  for (const result of [undefined, {}, {accepted: false, awarded: true}, {accepted: true, awarded: false}, {accepted: true}]) {
+    await refreshFlashcardAwardQueries(client, result);
+  }
+  assert.deepEqual(calls, []);
+  await refreshFlashcardAwardQueries(client, {accepted: true, awarded: true});
+  assert.deepEqual(calls, [
+    ["cancel", "leaderboard"], ["cancel", "getUserLeaderboard"], ["cancel", "my-points"],
+    ["invalidate", "leaderboard"], ["invalidate", "getUserLeaderboard"], ["invalidate", "my-points"],
+  ]);
+  const page = fs.readFileSync(path.join(root, "app/flashcards/flash-cards/page.tsx"), "utf8");
+  assert.match(page, /if \(result\.data\?\.data\?\.accepted\) \{\s*revealedPointsCards\.current\.add\(flashcardId\);\s*void refreshFlashcardAwardQueries\(queryClient, result\.data\.data\)/);
+});
