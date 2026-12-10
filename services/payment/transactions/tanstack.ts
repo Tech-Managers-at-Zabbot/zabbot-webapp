@@ -46,13 +46,20 @@ export function useUserSubscriptionCancellation() {
     mutationFn: async (subscriptionId: string) => {
       return await userSubscriptionCancellation(subscriptionId);
     },
-    onSuccess: async (_, variables) => {
-      queryClient.invalidateQueries({
-        queryKey: ["getUserSubscriptionListing"],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ["getUserPaymentHistory"],
-      });
+    onSuccess: async (response, subscriptionId) => {
+      // Reflect the server-confirmed cancellation immediately, even while the
+      // billing queries are being refreshed. Never update a different record.
+      if (response?.data?.subscriptionId === subscriptionId &&
+          response.data.cancelledImmediately === false) {
+        queryClient.setQueryData<any>(["getUserSubscriptionListing"], (previous: any) => {
+          if (previous?.data?.id !== subscriptionId) return previous;
+          return { ...previous, data: { ...previous.data, status: "cancelling" } };
+        });
+      }
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["getUserSubscriptionListing"] }),
+        queryClient.invalidateQueries({ queryKey: ["getUserPaymentHistory"] }),
+      ]);
     },
     onError: (error: any) => {
       console.error("Error canceling subscription:", error);
