@@ -155,11 +155,37 @@ const UserSettings = () => {
       header: "Status",
       width: "25%",
       align: "center" as const,
-      render: (value: string) => (
-        <span className="px-3 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
-          {value}
-        </span>
-      ),
+      render: (value: string) => {
+        const status = typeof value === "string" ? value.trim().toLowerCase() : "";
+        let colors: string;
+        switch (status) {
+          case "success":
+          case "successful":
+          case "paid":
+            colors = "bg-green-100 text-green-800";
+            break;
+          case "failed":
+            colors = "bg-red-100 text-red-800";
+            break;
+          case "trialing":
+            colors = "bg-blue-100 text-blue-800";
+            break;
+          case "pending":
+          case "processing":
+            colors = "bg-amber-100 text-amber-800";
+            break;
+          case "refunded":
+          case "cancelled":
+          default:
+            colors = "bg-gray-100 text-gray-800";
+        }
+        const label = status ? status.charAt(0).toUpperCase() + status.slice(1) : "";
+        return (
+          <span className={`px-3 py-1 rounded-full text-xs font-medium ${colors}`}>
+            {label}
+          </span>
+        );
+      },
     },
   ];
 
