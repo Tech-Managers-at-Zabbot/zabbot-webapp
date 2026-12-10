@@ -11,6 +11,7 @@ import { convertRecordingToWav } from '@/lib/audio/convertRecordingToWav';
 import { formatYorubaDisplayWord, formatTonePattern } from '@/lib/para/formatTone';
 import { selectParaReferenceVoice } from '@/lib/para/referenceEligibility';
 import { isSubscriptionRequiredError, subscriptionRequiredMessage } from "@/lib/subscription-gating/subscriptionErrors";
+import SubscriptionRequiredNotice from "@/components/general/SubscriptionRequiredNotice";
 
 const generateRandomString = (length = 6) => {
     return Math.random().toString(36).substring(2, 2 + length);
@@ -46,7 +47,7 @@ const PwpTipScreen: React.FC<{ data: PronunciationProps }> = ({ data }) => {
     const chunks = React.useRef<Blob[]>([]);
     const randomSuffix = generateRandomString();
     const [processedData, setProcessedData] = React.useState<ProcessedData | null>(null);
-    const [feedbackError, setFeedbackError] = React.useState<string | null>(null);
+    const [feedbackError, setFeedbackError] = React.useState<{ message: string; subscriptionRequired: boolean } | null>(null);
 
     const { mutateAsync: getPronunciationFeedback, isPending: getFeedbackLoading } =
         usePronunciationFeedback();
@@ -138,7 +139,7 @@ const PwpTipScreen: React.FC<{ data: PronunciationProps }> = ({ data }) => {
                     const feedbackRes = await getPronunciationFeedback({ id: data?.id, payload: formData });
 
                     if (!feedbackRes) {
-                        setFeedbackError("Pàrà returned no comparison result. Please try recording again.");
+                        setFeedbackError({ message: "Pàrà returned no comparison result. Please try recording again.", subscriptionRequired: false });
                         setIsProcessingRecord(false);
                         return;
                     }
@@ -160,15 +161,19 @@ const PwpTipScreen: React.FC<{ data: PronunciationProps }> = ({ data }) => {
 
                         setIsProcessingRecord(false);
                     } else {
-                        setFeedbackError(feedbackRes?.message || "Pàrà could not calculate a score. Please try again.");
+                        setFeedbackError({ message: feedbackRes?.message || "Pàrà could not calculate a score. Please try again.", subscriptionRequired: false });
                         setIsProcessingRecord(false);
                     }
 
                 } catch (error) {
                     const apiError = error as { response?: { status?: number; data?: { code?: string; message?: string } } };
-                    setFeedbackError(isSubscriptionRequiredError(error)
-                        ? subscriptionRequiredMessage("para")
-                        : apiError.response?.data?.message || "Pàrà comparison failed. Please try again.");
+                    const subscriptionRequired = isSubscriptionRequiredError(error);
+                    setFeedbackError({
+                        message: subscriptionRequired
+                            ? subscriptionRequiredMessage("para")
+                            : apiError.response?.data?.message || "Pàrà comparison failed. Please try again.",
+                        subscriptionRequired,
+                    });
                     setIsProcessingRecord(false);
                     console.error("Pàrà feedback request failed:", error);
                 }
@@ -204,8 +209,9 @@ const PwpTipScreen: React.FC<{ data: PronunciationProps }> = ({ data }) => {
                     </div>
                 )}
 
-                {feedbackError && (
-                    <div role="alert" className='text-[#FFDBD2] text-center p-2'>{feedbackError}</div>
+                {feedbackError && (feedbackError.subscriptionRequired
+                    ? <SubscriptionRequiredNotice message={feedbackError.message} />
+                    : <div role="alert" className='text-[#FFDBD2] text-center p-2'>{feedbackError.message}</div>
                 )}
 
                 {isProcessingRecord && (<div className='text-[#f7f7f7] text-[16px] lg:text-[20px] justify-center items-center flex p-2'><Image src='/general/recording-circle-icon.svg' alt="song-icon" height={40} width={40} /> Recorded Audio Processing in Progress </div>)}

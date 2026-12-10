@@ -20,6 +20,7 @@ function loadTS(file, mocks = {}) {
       target: ts.ScriptTarget.ES2022,
       module: ts.ModuleKind.CommonJS,
       esModuleInterop: true,
+      jsx: ts.JsxEmit.ReactJSX,
     },
   }).outputText;
   const m = new Module(filename, module);
@@ -748,7 +749,7 @@ test("SUB-UX-001: shared error policy requires an explicit 403 subscription deni
   assert.equal(subscriptionRequiredMessage("owe"), "An active subscription is required to use Òwe's SPEAK feature." + suffix);
 });
 
-test("SUB-UX-001: all five premium UI surfaces use the shared message without replacing other errors", () => {
+test("SUB-UX-001: all five premium UI surfaces use the shared notice without replacing other errors", () => {
   const read = name => fs.readFileSync(path.join(root, name), "utf8");
   const hook = read("hooks/useServerChat.ts");
   const chat = read("app/premium/chat-with-ore/page.tsx");
@@ -759,27 +760,61 @@ test("SUB-UX-001: all five premium UI surfaces use the shared message without re
   for (const source of [hook, chat, lessonChat, para, lessonPara, owe]) {
     assert.ok(source.includes("@/lib/subscription-gating/subscriptionErrors"));
   }
-  assert.ok(hook.includes('setError(isSubscriptionRequiredError(cause)'));
+  for (const source of [chat, lessonChat, para, lessonPara, owe]) {
+    assert.ok(source.includes("@/components/general/SubscriptionRequiredNotice"));
+    assert.equal(source.split("<SubscriptionRequiredNotice ").length - 1, 1);
+    assert.doesNotMatch(source, /addAlert\(\s*"Subscription required"/);
+  }
+  assert.ok(hook.includes('const subscriptionRequired = isSubscriptionRequiredError(cause);'));
   assert.ok(hook.includes('? subscriptionRequiredMessage("ore")'));
-  assert.ok(hook.includes(': "Unable to send your message. Please try again.");'));
-  assert.ok(chat.includes('addAlert("Subscription required", subscriptionRequiredMessage("ore"), "error");'));
+  assert.ok(hook.includes(': "Unable to send your message. Please try again.",'));
+  assert.ok(hook.includes('const error = chatError?.message ?? null;'));
+  assert.ok(chat.includes('if (isSubscriptionRequiredError(cause)) {'));
+  assert.ok(chat.includes('if (subscriptionRequired) return;'));
   assert.ok(chat.includes('else if (cause?.response?.status === 429)'));
   assert.ok(chat.includes('addAlert("Error", "Unable to send your message. Please try again.", "error");'));
+  assert.ok(chat.includes('!loading && !error && Boolean(usage)'));
+  assert.ok(chat.includes('{error && !subscriptionRequired && ('));
+  assert.ok(chat.includes('text-red-300 mt-4'));
+  assert.ok(chat.includes('{subscriptionRequired && error && <SubscriptionRequiredNotice message={error} />}'));
+  assert.ok(chat.indexOf('<SubscriptionRequiredNotice') < chat.indexOf('{/* Input box */}'));
   assert.ok(lessonChat.includes('if (isSubscriptionRequired(res.status, data))'));
-  assert.ok(lessonChat.includes('addAlert("Subscription required", subscriptionRequiredMessage("ore"), "error");'));
+  assert.ok(lessonChat.includes('setSubscriptionNotice(subscriptionRequiredMessage("ore"))'));
   assert.ok(lessonChat.includes('addAlert("Error", "Failed to send message. Please try again.", "error");'));
   for (const source of [para, lessonPara]) {
     assert.ok(source.includes('isSubscriptionRequiredError(error)'));
     assert.ok(source.includes('subscriptionRequiredMessage("para")'));
   }
+  for (const source of [lessonChat, lessonPara]) {
+    assert.ok(source.includes('noticeGeneration.current === requestGeneration'));
+    assert.ok(source.includes('setSubscriptionNotice(null);'));
+    assert.ok(source.includes('{subscriptionNotice && <SubscriptionRequiredNotice message={subscriptionNotice} />}'));
+  }
+  assert.ok(para.includes('feedbackError.subscriptionRequired'));
+  assert.ok(para.includes('<SubscriptionRequiredNotice message={feedbackError.message} />'));
+  assert.ok(para.includes('role="alert"'));
   assert.ok(para.includes('apiError.response?.data?.message || "Pàrà comparison failed. Please try again."'));
-  assert.ok(lessonPara.includes('error?.response?.data?.message || "Unable to get feedback, try again please"'));
+  assert.ok(lessonPara.includes('addAlert("Error", error?.response?.data?.message || "Unable to get feedback, try again please", "error")'));
   assert.ok(owe.includes('if (isSubscriptionRequired(res.status, data))'));
   assert.ok(owe.includes('setSpeechError(subscriptionRequiredMessage("owe"))'));
   assert.ok(owe.includes('setSpeechError(null);'));
-  assert.ok(owe.includes('role="alert"'));
-  assert.ok(owe.includes('{speechError}'));
+  assert.ok(owe.includes('{speechError && <SubscriptionRequiredNotice message={speechError} />}'));
   assert.ok(owe.includes('{pointsNotice}'));
+});
+
+test("SUB-UX-001: shared notice renders identical white centered polite guidance for each feature", () => {
+  const React = require("react");
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const { default: Notice } = loadTS("components/general/SubscriptionRequiredNotice.tsx");
+  const { subscriptionRequiredMessage } = loadTS("lib/subscription-gating/subscriptionErrors.ts");
+  for (const feature of ["ore", "para", "owe"]) {
+    const message = subscriptionRequiredMessage(feature);
+    const markup = renderToStaticMarkup(React.createElement(Notice, { message }));
+    assert.match(markup, /role="status"/);
+    assert.match(markup, /class="[^"]*text-center[^"]*text-base[^"]*font-normal[^"]*text-white[^"]*"/);
+    assert.doesNotMatch(markup, /role="alert"|text-red/);
+    assert.ok(markup.includes(message.replace(/'/g, "&#x27;")));
+  }
 });
 
 test("SUB-UX-001: Òwe proxy forwards only explicit subscription denial and never calls TTS when denied", async () => {

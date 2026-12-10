@@ -16,7 +16,9 @@ export function useServerChat(userId?: string) {
   const [usage, setUsage] = useState<ServerChatUsage | null>(null);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [chatError, setError] = useState<{ message: string; subscriptionRequired: boolean } | null>(null);
+  const error = chatError?.message ?? null;
+  const subscriptionRequired = chatError?.subscriptionRequired === true;
   const [searchTerm, setSearchTerm] = useState("");
   const generation = useRef(0);
   const messageRequest = useRef(0);
@@ -41,7 +43,7 @@ export function useServerChat(userId?: string) {
         setActiveId(list[0]?.id ?? null);
       })
       .catch((cause) => {
-        if (generation.current === seq) setError("Unable to load chat history. Please refresh to try again.");
+        if (generation.current === seq) setError({ message: "Unable to load chat history. Please refresh to try again.", subscriptionRequired: false });
         console.error("Failed to load chat history", cause);
       })
       .finally(() => {
@@ -60,7 +62,7 @@ export function useServerChat(userId?: string) {
         if (messageRequest.current === seq) setMessages(items);
       })
       .catch((cause) => {
-        if (messageRequest.current === seq) setError("Unable to load messages.");
+        if (messageRequest.current === seq) setError({ message: "Unable to load messages.", subscriptionRequired: false });
         console.error("Failed to load chat messages", cause);
       });
   }, [activeId]);
@@ -122,9 +124,13 @@ export function useServerChat(userId?: string) {
       return result.reply;
     } catch (cause) {
       if (generation.current === accountGeneration) {
-        setError(isSubscriptionRequiredError(cause)
-          ? subscriptionRequiredMessage("ore")
-          : "Unable to send your message. Please try again.");
+        const subscriptionRequired = isSubscriptionRequiredError(cause);
+        setError({
+          message: subscriptionRequired
+            ? subscriptionRequiredMessage("ore")
+            : "Unable to send your message. Please try again.",
+          subscriptionRequired,
+        });
         try { await refreshUsage(); } catch { /* keep existing quota display */ }
       }
       throw cause;
@@ -147,7 +153,7 @@ export function useServerChat(userId?: string) {
 
   return {
     conversations: conversations.filter((c) => c.title.toLowerCase().includes(searchTerm.toLowerCase())),
-    activeId, setActiveId, messages, usage, loading, sending, error,
+    activeId, setActiveId, messages, usage, loading, sending, error, subscriptionRequired,
     searchTerm, setSearchTerm, start, send, rename, remove, refreshUsage,
   };
 }

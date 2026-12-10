@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { defaultDiacriticText } from './constants'
 import axiosInstance from '@/services/axiosInstance';
 import { isSubscriptionRequired, subscriptionRequiredMessage } from "@/lib/subscription-gating/subscriptionErrors";
+import SubscriptionRequiredNotice from "@/components/general/SubscriptionRequiredNotice";
 
 const ListenWithOwe = () => {
     const [searchTerm, setSearchTerm] = useState('');
@@ -291,6 +292,7 @@ useEffect(() => {
                                         <input type="checkbox" checked={useMarkedText} onChange={() => setUseMarkedText(!useMarkedText)} className="mr-1" />
                                         <span>{useMarkedText ? "✔ Tone-marked" : "✘ Original input"}</span>
                                     </div>
+                                    {speechError && <SubscriptionRequiredNotice message={speechError} />}
                                     <div>
                                         {speaking && (<div className='text-white text-l flex p-2'><Image src='/general/song-icon.svg' alt="song-icon" height={15} width={15} /> Playing audio. </div>)}
 
@@ -301,9 +303,6 @@ useEffect(() => {
                                         >
                                             {speaking ? 'Listening...' : 'Speak'}
                                         </button>
-                                        {speechError && (
-                                            <p role="alert" className="mt-2 max-w-sm text-sm text-[#FFDBD2]">{speechError}</p>
-                                        )}
                                         {pointsNotice && (
                                             <p role="status" className="mt-2 max-w-sm text-sm text-amber-200">{pointsNotice}</p>
                                         )}
