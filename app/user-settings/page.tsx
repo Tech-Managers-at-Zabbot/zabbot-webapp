@@ -69,12 +69,12 @@ const UserSettings = () => {
   const [changeError, setChangeError] = useState("");
   const [changeNotice, setChangeNotice] = useState("");
   const subscriptionId = subscriptionListing?.data?.id;
-  const recurringActive = subscriptionListing?.data?.status === "active" &&
+  const recurringActive = !!userProfile?.data?.id && subscriptionListing?.data?.userId === userProfile.data.id && subscriptionListing?.data?.status === "active" &&
     (currentPlan === "monthly" || currentPlan === "annual") && !!subscriptionId;
   const options = useQuery({
     queryKey: ["planChangeOptions", userProfile?.data?.id, subscriptionId],
     queryFn: getPlanChangeOptions,
-    enabled: menuKeyword === "payment" && recurringActive && !!userProfile?.data?.id,
+    enabled: menuKeyword === "payment" && recurringActive && !!userProfile?.data?.id && subscriptionListing?.data?.userId === userProfile.data.id,
     refetchOnMount: "always",
     refetchOnWindowFocus: true,
     retry: false,
@@ -95,7 +95,7 @@ const UserSettings = () => {
   });
   const showChangePlan = recurringActive && !options.isFetching && !options.isError &&
     matchingOptions?.eligible === true && !!matchingOptions.offer &&
-    matchingOptions.offer.currentPlan === currentPlan && !changeMutation.isPending && !changeNotice;
+    matchingOptions.offer.currentPlan === currentPlan && !changeMutation.isPending && !changeNotice && !changeError;
   useEffect(() => {
     setChangeOffer(null); setChangeNotice(""); setChangeError("");
   }, [subscriptionId, subscriptionListing?.data?.status, userProfile?.data?.id]);
@@ -468,7 +468,7 @@ const UserSettings = () => {
             <p>Your current plan continues until the effective date. No additional free trial.</p>
             <button className="rounded-lg bg-[#1671D9] text-white px-4 py-3 disabled:opacity-50"
               disabled={!showChangePlan || subscriptionCancellationLoading || changeMutation.isPending}
-              onClick={() => { if (showChangePlan && subscriptionId && matchingOptions?.offer === changeOffer) changeMutation.mutate({id:subscriptionId,offer:changeOffer}); }}>
+              onClick={() => { if (showChangePlan && subscriptionId && matchingOptions?.offer && JSON.stringify(matchingOptions.offer) === JSON.stringify(changeOffer)) changeMutation.mutate({id:subscriptionId,offer:changeOffer}); }}>
               {changeMutation.isPending ? "Scheduling..." : "Confirm Change Plan"}
             </button>
           </div>
