@@ -9,7 +9,7 @@ export function formatPlanChangeNotice(currentPlan: string, targetPlan: string, 
 /** Use trial-specific copy only when the current subscription's trial end
  * agrees with the server-confirmed effective and first-payment dates. */
 export function formatTrialPlanChangeNotice(
-  offer: { currentPlan: string; targetPlan: string; effectiveAt: string; firstPaymentAt: string; currency: string; nextPaymentAmount: number },
+  offer: { currentPlan: string; targetPlan: string; effectiveAt: string; firstPaymentAt: string; currency: string; nextPaymentAmount: number; automaticTaxEnabled?: boolean },
   trialEndsAt: unknown,
   now = Date.now(),
 ): string | null {
@@ -26,5 +26,5 @@ export function formatTrialPlanChangeNotice(
   const amount = offer.currency === "USD"
     ? "US$" + offer.nextPaymentAmount.toFixed(2)
     : offer.currency + " " + offer.nextPaymentAmount.toFixed(2);
-  return `Your ${planName(offer.currentPlan)} subscription is currently within its free trial period, which ends on ${date}. Your ${planName(offer.targetPlan)} subscription will begin on that date, and your first payment will be ${amount}.`;
+  return `Your ${planName(offer.currentPlan)} subscription is currently within its free trial period, which ends on ${date}. Your ${planName(offer.targetPlan)} subscription will begin on that date, and ${offer.automaticTaxEnabled === false || offer.automaticTaxEnabled === undefined ? "your first payment will be" : "the plan price will be"} ${amount}${offer.automaticTaxEnabled === true ? ", subject to applicable taxes" : ""}.`;
 }
