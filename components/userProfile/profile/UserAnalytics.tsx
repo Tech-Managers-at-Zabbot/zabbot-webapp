@@ -25,7 +25,8 @@ const effectiveCurrentStreak = (
     return lastDay === today || lastDay === previous.toISOString().slice(0, 10)
       ? recordedStreak : 0;
   } catch {
-    return recordedStreak;
+    // Match the server's UTC fallback for invalid configured timezones.
+    return timeZone === "UTC" ? 0 : effectiveCurrentStreak(recordedStreak, lastActivity, "UTC");
   }
 };
 
