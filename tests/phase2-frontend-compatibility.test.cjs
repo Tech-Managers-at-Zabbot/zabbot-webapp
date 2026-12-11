@@ -874,3 +874,16 @@ test("R4-002 recurring billing cards display verified contracted price, never ca
     assert.doesNotMatch(source,/US\$12\.50\/|US\$112\.50\//);
   }
 });
+
+test("R4-001 tax-aware plan change confirmation does not promise a tax-inclusive total",()=>{
+  const {formatTrialPlanChangeNotice}=loadTS("lib/payment/planChangeNotice.ts");
+  const effectiveAt="2027-01-02T00:00:00.000Z";
+  const offer={currentPlan:"monthly",targetPlan:"annual",effectiveAt,firstPaymentAt:effectiveAt,currency:"USD",nextPaymentAmount:112.5};
+  const now=Date.parse("2027-01-01T00:00:00.000Z");
+  assert.match(formatTrialPlanChangeNotice({...offer,automaticTaxEnabled:true},effectiveAt,now),/plan price will be US\$112\.50, subject to applicable taxes/);
+  assert.match(formatTrialPlanChangeNotice({...offer,automaticTaxEnabled:false},effectiveAt,now),/first payment will be US\$112\.50\./);
+  const page=fs.readFileSync(path.join(root,"app/user-settings/page.tsx"),"utf8");
+  assert.ok(page.includes('changeOffer.automaticTaxEnabled === false ? "Next payment:" : "Next plan price:"'));
+  assert.ok(page.includes("Applicable taxes will be calculated by Stripe at billing."));
+  assert.ok(page.includes("changeOffer.automaticTaxEnabled !== false"));
+});

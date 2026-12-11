@@ -16,6 +16,7 @@ export interface PlanChangeOffer {
   firstPaymentAt: string;
   amountDueToday: number;
   nextPaymentAmount: number;
+  automaticTaxEnabled?: boolean;
   currency: string;
 }
 export interface CurrentRecurringPrice {
