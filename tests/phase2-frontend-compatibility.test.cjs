@@ -935,8 +935,11 @@ test("Release 5: Current Streak uses learner-local calendar, not longest streak"
     ]) {
       profile = { timeZone, lastStreakDate, currentStreak: 1, longestStreak: 30, firstVerifiedActivityAt: "2026-09-13T08:41:02Z" };
       const markup = renderToStaticMarkup(React.createElement(Analytics));
-      assert.ok(markup.includes(expected + (expected === 1 ? " Day" : " Days")), JSON.stringify(profile));
-      assert.ok(!markup.includes("30 Days"));
+      const currentTile = markup.split(">Current Streak</div>")[1].split(">Longest Streak</div>")[0];
+      const longestTile = markup.split(">Longest Streak</div>")[1].split(">Badges Earned</div>")[0];
+      assert.ok(currentTile.includes(">" + expected + (expected === 1 ? " Day" : " Days") + "</div>"), JSON.stringify(profile));
+      assert.ok(!currentTile.includes("30 Days"));
+      assert.ok(longestTile.includes(">30 Days</div>"));
       assert.ok(markup.includes("4 badges"));
     }
   } finally { global.Date = RealDate; }
@@ -945,5 +948,54 @@ test("Release 5: Current Streak uses learner-local calendar, not longest streak"
 test("Release 5: remaining navigation pages do not call legacy streak mutation", () => {
   for (const file of ["app/flashcards/page.tsx","app/lesson/[courseId]/[lessonId]/learn-intro/page.tsx","app/premium/chat-with-ore/page.tsx"]) {
     assert.doesNotMatch(fs.readFileSync(path.join(root,file),"utf8"), /useLogUserStreak|logUserStreak|log-streak/);
+  }
+});
+
+test("ANALYTICS-001: four personal profile tiles retain layout, order, and stored streak values", () => {
+  const React = require("react");
+  const { renderToStaticMarkup } = require("react-dom/server");
+  let profile;
+  const { default: Analytics } = loadTS("components/userProfile/profile/UserAnalytics.tsx", {
+    "@/services/generalApi/users/mutation": { useGetSingleUserData: () => ({ data: { data: profile } }) },
+  });
+  for (const [longest, verified, completed, total, expectedLongest, expectedBadges] of [
+    [0, false, 0, 39, "0 Days", "0 badges"],
+    [1, false, 0, 39, "1 Day", "0 badges"],
+    [1, true, 1, 39, "1 Day", "1 badge"],
+    [6, true, 3, 27, "6 Days", "1 badge"],
+    [14, true, 2, 39, "14 Days", "3 badges"],
+    [null, false, 0, 0, "0 Days", "0 badges"],
+  ]) {
+    profile = { longestStreak: longest, currentStreak: 5, lastStreakDate: "2020-01-01T00:00:00Z",
+      timeZone: "Africa/Lagos", firstVerifiedActivityAt: verified ? "2020-01-01T00:00:00Z" : null,
+      completedLessonsCount: completed, totalLessonsCount: total };
+    const markup = renderToStaticMarkup(React.createElement(Analytics));
+    const grid = markup.split("<section")[1].split("</section>")[0];
+    const labels = [...grid.matchAll(/text-\[#475367\][^"]*">([^<]+)<\/div>/g)].map(match => match[1]);
+    const values = [...grid.matchAll(/text-\[#344054\][^"]*">([^<]+)<\/div>/g)].map(match => match[1]);
+    assert.deepEqual(labels, ["Current Streak", "Longest Streak", "Badges Earned", "Progress"]);
+    assert.deepEqual(values, ["0 Days", expectedLongest, expectedBadges, completed + " / " + total + " lessons"]);
+    assert.match(grid, /grid-cols-1 sm:grid-cols-2 lg:grid-cols-4/);
+    const icons = [...grid.matchAll(/<svg\b[\s\S]*?<\/svg>/g)].map(match => match[0]);
+    assert.equal(icons.length, 4);
+    assert.equal(new Set(icons).size, 4);
+    assert.ok(icons.every(icon => icon.includes('aria-hidden="true"')));
+    assert.doesNotMatch(markup, /2,420 hours|Total hours of all learners/);
+    assert.ok(markup.includes("completed " + completed + " out of " + total + " lessons"));
+    assert.ok(markup.includes((total ? Math.round(completed / total * 100) : 0) + "% complete"));
+  }
+});
+
+test("Release 6: both dashboard implementations use Total Learners in English and Yoruba", () => {
+  for (const file of ["app/user-dashboard/page.tsx", "app/user-dashboard/new.tsx"]) {
+    const source = fs.readFileSync(path.join(root, file), "utf8");
+    assert.match(source, /title: getPageText\("total_learners"\)/);
+    assert.ok(source.includes('value: `${userCount} ${getPageText("learners")}`'));
+    assert.doesNotMatch(source, /getPageText\("active_learners"\)/);
+  }
+  for (const [language, label] of [["englishDataSet", "Total Learners"], ["yorubaDataSet", "Àpapọ̀ Àwọn Akẹ́kọ̀ọ́"]]) {
+    const data = JSON.parse(fs.readFileSync(path.join(root, "public/data/languageData", language, "userDashboard.json"), "utf8"));
+    assert.equal(data.total_learners, label);
+    assert.equal(Object.hasOwn(data, "active_learners"), false);
   }
 });
