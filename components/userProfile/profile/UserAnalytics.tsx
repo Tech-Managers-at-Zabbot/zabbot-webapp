@@ -1,5 +1,5 @@
 import React from "react";
-import { FaThermometerHalf } from "react-icons/fa";
+import { FaFire, FaMedal, FaAward, FaBookOpen } from "react-icons/fa";
 import { useGetSingleUserData } from "@/services/generalApi/users/mutation";
 
 /** An uncontinued streak is no longer current once yesterday passes. */
@@ -54,26 +54,22 @@ const UserAnalytics = () => {
     {
       title: "Current Streak",
       data: `${currentStreak} ${currentStreak === 1 ? "Day" : "Days"}`,
-      percentage: "40",
-      increase: true,
+      Icon: FaFire,
+    },
+    {
+      title: "Longest Streak",
+      data: `${longestStreak} ${longestStreak === 1 ? "Day" : "Days"}`,
+      Icon: FaMedal,
     },
     {
       title: "Badges Earned",
       data: `${badgesEarned} ${badgesEarned === 1 ? "badge" : "badges"}`,
-      percentage: "40",
-      increase: true,
+      Icon: FaAward,
     },
     {
       title: "Progress",
       data: `${completedLessonsCount} / ${totalLessonsCount} lessons`,
-      percentage: "40",
-      increase: false,
-    },
-    {
-      title: "Total hours of all learners",
-      data: "2,420 hours",
-      percentage: "40",
-      increase: true,
+      Icon: FaBookOpen,
     },
   ];
 
@@ -100,8 +96,8 @@ const UserAnalytics = () => {
               <div className="text-[#344054] font-medium text-xl sm:text-2xl">
                 {item.data}
               </div>
-              <div className="p-2 border border-[#E4E7EC] rounded-full">
-                <FaThermometerHalf size={26} />
+              <div className="p-2 border border-[#E4E7EC] rounded-full shrink-0">
+                <item.Icon size={26} aria-hidden="true" />
               </div>
             </div>
           </div>
