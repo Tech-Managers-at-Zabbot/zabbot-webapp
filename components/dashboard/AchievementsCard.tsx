@@ -2,7 +2,7 @@
 
 "use client";
 import React from "react";
-import { useUser } from "@/contexts/UserContext";
+import { useGetSingleUserData } from "@/services/generalApi/users/mutation";
 
 import {
   FaWalking,
@@ -20,16 +20,14 @@ export const achievementsData = [
     title: "First Steps",
     description: "Completed your very first learning activity.",
     icon: FaWalking,
-    isCompleted: true,
     isVisible: true,
-    expectedPoint: 0,
+    expectedPoint: 1,
   },
   {
     key: "7_day_streak",
     title: "7-Day Streak",
     description: "Practiced consistently for 7 consecutive days.",
     icon: FaFire,
-    isCompleted: false,
     isVisible: true,
     expectedPoint: 7,
   },
@@ -38,7 +36,6 @@ export const achievementsData = [
     title: "14-Day Streak",
     description: "Maintained learning momentum for 14 straight days.",
     icon: FaFire,
-    isCompleted: false,
     isVisible: true,
     expectedPoint: 14,
   },
@@ -47,7 +44,6 @@ export const achievementsData = [
     title: "30-Day Streak",
     description: "A full month of uninterrupted learning. Outstanding!",
     icon: FaFire,
-    isCompleted: false,
     isVisible: true,
     expectedPoint: 30,
   },
@@ -56,7 +52,6 @@ export const achievementsData = [
     title: "Vocabulary Master",
     description: "Learned and mastered a wide range of new words.",
     icon: FaBook,
-    isCompleted: false,
     isVisible: false,
     expectedPoint: 50,
   },
@@ -65,7 +60,6 @@ export const achievementsData = [
     title: "Grammar Pro",
     description: "Demonstrated strong grammar understanding.",
     icon: FaLanguage,
-    isCompleted: false,
     isVisible: false,
     expectedPoint: 100
   },
@@ -74,7 +68,6 @@ export const achievementsData = [
     title: "Tone Boss",
     description: "Mastered conversational tone and expressions.",
     icon: FaBullhorn,
-    isCompleted: false,
     isVisible: false,
     expectedPoint: 150
   },
@@ -83,22 +76,23 @@ export const achievementsData = [
     title: "Culture Keeper",
     description: "Explored and understood cultural nuances.",
     icon: FaCrown,
-    isCompleted: false,
     isVisible: false,
     expectedPoint: 200
   },
 ];
 
 const AchievementsPage = () => {
-  const { userDetails } = useUser();
-
-  const completedCount = achievementsData.filter(
-    (a) => a.isCompleted
-  ).length;
-
-  const visibleCount = achievementsData.filter(
-    (a) => a.isVisible
-  ).length;
+  // Read fresh server-side streak evidence, not a stale login cookie.
+  const { data: profile, isFetching, isError } = useGetSingleUserData();
+  const verifiedFirstActivity = Boolean(profile?.data?.firstVerifiedActivityAt);
+  const longestStreak = Math.max(0, Number(profile?.data?.longestStreak) || 0);
+  const visible = achievementsData.filter(a => a.isVisible);
+  const isUnlocked = (achievement: (typeof achievementsData)[number]) =>
+    achievement.key === "first_steps"
+      ? verifiedFirstActivity
+      : longestStreak >= achievement.expectedPoint;
+  const completedCount = visible.filter(isUnlocked).length;
+  const visibleCount = visible.length;
 
 
 
@@ -119,21 +113,26 @@ const AchievementsPage = () => {
         </p>
 
         <div className="mt-4 text-sm font-medium text-[#1671D9]">
-          {completedCount} / {visibleCount} achievements unlocked
+          {isFetching || !profile?.data
+            ? "Checking your achievements..."
+            : `${completedCount} / ${visibleCount} achievements unlocked`}
         </div>
       </div>
 
       {/* GRID */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-        {achievementsData.filter((a) => a.isVisible).map((achievement, index) => {
+        {isError && (
+          <p role="alert" className="text-red-700">Unable to load your achievements. Please refresh.</p>
+        )}
+        {visible.map((achievement, index) => {
           const Icon = achievement.icon;
-          const isUnlocked = achievement.isCompleted && userDetails.longestStreak >= achievement.expectedPoint;
+          const unlocked = Boolean(profile?.data && !isFetching && isUnlocked(achievement));
 
           return (
             <div
               key={index}
               className={`border rounded-xl p-5 transition-all
-                ${isUnlocked
+                ${unlocked
                   ? "border-[#1671D9] bg-[#F0F7FF]"
                   : "border-[#E4E7EC] bg-[#FAFAFA]"
                 }
@@ -143,7 +142,7 @@ const AchievementsPage = () => {
                 {/* ICON */}
                 <div
                   className={`flex items-center justify-center rounded-full w-12 h-12
-                    ${isUnlocked
+                    ${unlocked
                       ? "bg-[#1671D9] text-white"
                       : "bg-[#E4E4E4] text-[#98A2B3]"
                     }
@@ -163,13 +162,13 @@ const AchievementsPage = () => {
 
                   <span
                     className={`mt-2 inline-block text-xs font-medium px-3 py-1 rounded-full w-fit
-                      ${isUnlocked
+                      ${unlocked
                         ? "bg-green-100 text-green-700"
                         : "bg-gray-100 text-gray-500"
                       }
                     `}
                   >
-                    {isUnlocked ? "Unlocked" : "Locked"}
+                    {unlocked ? "Unlocked" : "Locked"}
                   </span>
                 </div>
               </div>
