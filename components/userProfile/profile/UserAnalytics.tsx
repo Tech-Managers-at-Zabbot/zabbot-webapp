@@ -1,20 +1,47 @@
 import React from "react";
 import { FaThermometerHalf } from "react-icons/fa";
-import { useUser } from "@/contexts/UserContext";
 import { useGetSingleUserData } from "@/services/generalApi/users/mutation";
 
-const getBadgesEarnedFromStreak = (longestStreak: number) => {
-  if (longestStreak >= 30) return 4;
-  if (longestStreak >= 14) return 3;
-  if (longestStreak >= 7) return 2;
-  if (longestStreak >= 1) return 1;
-  return 0;
+/** An uncontinued streak is no longer current once yesterday passes. */
+const effectiveCurrentStreak = (
+  recordedStreak: number,
+  lastActivity: string | Date | null | undefined,
+  timeZone: string,
+): number => {
+  if (!lastActivity || !recordedStreak) return 0;
+  try {
+    const format = (date: Date) => {
+      const parts = new Intl.DateTimeFormat("en-US", {
+        timeZone, year: "numeric", month: "2-digit", day: "2-digit",
+      }).formatToParts(date);
+      const fields = Object.fromEntries(parts.map(part => [part.type, part.value]));
+      return `${fields.year}-${fields.month}-${fields.day}`;
+    };
+    const now = new Date();
+    const today = format(now);
+    const previous = new Date(`${today}T00:00:00.000Z`);
+    previous.setUTCDate(previous.getUTCDate() - 1);
+    const lastDay = format(new Date(lastActivity));
+    return lastDay === today || lastDay === previous.toISOString().slice(0, 10)
+      ? recordedStreak : 0;
+  } catch {
+    // Match the server's UTC fallback for invalid configured timezones.
+    return timeZone === "UTC" ? 0 : effectiveCurrentStreak(recordedStreak, lastActivity, "UTC");
+  }
 };
 
 const UserAnalytics = () => {
-  const { userDetails } = useUser();
   const { data: singleUserData } = useGetSingleUserData();
-  const badgesEarned = getBadgesEarnedFromStreak(userDetails?.longestStreak);
+  const latestUser = singleUserData?.data;
+  const currentStreak = effectiveCurrentStreak(
+    Math.max(0, Number(latestUser?.currentStreak) || 0),
+    latestUser?.lastStreakDate,
+    latestUser?.timeZone || "UTC",
+  );
+  const longestStreak = Math.max(0, Number(latestUser?.longestStreak) || 0);
+  const badgesEarned =
+    (latestUser?.firstVerifiedActivityAt ? 1 : 0) +
+    [7, 14, 30].filter(threshold => longestStreak >= threshold).length;
 
   const { completedLessonsCount = 0, totalLessonsCount = 0 } = singleUserData?.data || {};
 
@@ -26,8 +53,7 @@ const UserAnalytics = () => {
   const analyticsDataArray = [
     {
       title: "Current Streak",
-      data: `${userDetails?.longestStreak} ${userDetails?.longestStreak === 1 ? "Day" : "Days"
-        }`,
+      data: `${currentStreak} ${currentStreak === 1 ? "Day" : "Days"}`,
       percentage: "40",
       increase: true,
     },

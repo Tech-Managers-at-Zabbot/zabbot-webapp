@@ -15,7 +15,6 @@ import { TalkingDrumIcon } from "@/constants/SvgPaths";
 import { useGetLessonWithContents } from "@/services/generalApi/lessons/mutation";
 import { FaArrowLeft } from "react-icons/fa6";
 import { FiHeart } from "react-icons/fi";
-import { useLogUserStreak } from "@/services/generalApi/users/mutation";
 
 const LessonDescriptionComponent = ({
   lesson,
@@ -24,13 +23,11 @@ const LessonDescriptionComponent = ({
 }) => {
   const [dashboardLoading, setDashboardLoading] = useState(false);
   const [startLoading, setStartLoading] = useState(false);
-  const { mutate: logUserStreak } = useLogUserStreak();
 
   const router = useRouter();
 
   const handleStartLesson = () => {
     setStartLoading(true);
-    logUserStreak();
     router.push(`/lesson/${lesson?.courseId}/${lesson?.id}`);
   };
 
@@ -219,7 +216,6 @@ const LessonDescriptionComponent = ({
             onClick={() => {
               if (startLoading || dashboardLoading) return;
               setStartLoading(true);
-              logUserStreak();
               router.push(`/lesson/${lesson?.courseId}/${lesson?.id}`);
             }}
           >

@@ -887,3 +887,63 @@ test("R4-001 tax-aware plan change confirmation does not promise a tax-inclusive
   assert.ok(page.includes("Applicable taxes will be calculated by Stripe at billing."));
   assert.ok(page.includes("changeOffer.automaticTaxEnabled !== false"));
 });
+
+test("Release 5: verified achievement badges and profile badge counts agree", () => {
+  const React = require("react");
+  const { renderToStaticMarkup } = require("react-dom/server");
+  let profile;
+  const mocks = { "@/services/generalApi/users/mutation": {
+    useGetSingleUserData: () => ({ data: { data: profile }, isFetching: false, isError: false }),
+  }};
+  const { default: Achievements } = loadTS("components/dashboard/AchievementsCard.tsx", mocks);
+  const { default: Analytics } = loadTS("components/userProfile/profile/UserAnalytics.tsx", mocks);
+  for (const [verified, longest, count] of [[false,0,0],[true,1,1],[true,6,1],[true,7,2],[true,14,3],[true,30,4],[false,30,3]]) {
+    profile = { firstVerifiedActivityAt: verified ? "2026-09-13T08:41:02Z" : null,
+      longestStreak: longest, currentStreak: 0, timeZone: "Africa/Lagos" };
+    const achievements = renderToStaticMarkup(React.createElement(Achievements));
+    const analytics = renderToStaticMarkup(React.createElement(Analytics));
+    assert.ok(achievements.includes(count + " / 4 achievements unlocked"));
+    assert.equal((achievements.match(/>Unlocked<\/span>/g) || []).length, count);
+    assert.ok(analytics.includes(count + (count === 1 ? " badge" : " badges")));
+  }
+});
+
+test("Release 5: Current Streak uses learner-local calendar, not longest streak", () => {
+  const React = require("react");
+  const { renderToStaticMarkup } = require("react-dom/server");
+  let profile;
+  const { default: Analytics } = loadTS("components/userProfile/profile/UserAnalytics.tsx", {
+    "@/services/generalApi/users/mutation": { useGetSingleUserData: () => ({ data: { data: profile } }) },
+  });
+  const RealDate = global.Date;
+  const now = "2026-12-11T23:30:00Z"; // Dec 12 in Lagos, Dec 11 in UTC/New York
+  global.Date = class extends RealDate {
+    constructor(...args) { super(...(args.length ? args : [now])); }
+    static now() { return RealDate.parse(now); }
+  };
+  try {
+    for (const [timeZone, lastStreakDate, expected] of [
+      ["Africa/Lagos","2026-12-10T10:52:14Z",0],
+      ["Africa/Lagos","2026-12-11T10:52:14Z",1],
+      ["Africa/Lagos","2026-12-11T23:15:00Z",1],
+      ["America/New_York","2026-12-10T10:52:14Z",1],
+      [null,"2026-12-10T10:52:14Z",1],
+      ["invalid/zone","2026-12-10T10:52:14Z",1],
+      ["invalid/zone","2026-12-09T10:52:14Z",0],
+      ["Africa/Lagos",null,0],
+      ["Africa/Lagos","invalid-date",0],
+    ]) {
+      profile = { timeZone, lastStreakDate, currentStreak: 1, longestStreak: 30, firstVerifiedActivityAt: "2026-09-13T08:41:02Z" };
+      const markup = renderToStaticMarkup(React.createElement(Analytics));
+      assert.ok(markup.includes(expected + (expected === 1 ? " Day" : " Days")), JSON.stringify(profile));
+      assert.ok(!markup.includes("30 Days"));
+      assert.ok(markup.includes("4 badges"));
+    }
+  } finally { global.Date = RealDate; }
+});
+
+test("Release 5: remaining navigation pages do not call legacy streak mutation", () => {
+  for (const file of ["app/flashcards/page.tsx","app/lesson/[courseId]/[lessonId]/learn-intro/page.tsx","app/premium/chat-with-ore/page.tsx"]) {
+    assert.doesNotMatch(fs.readFileSync(path.join(root,file),"utf8"), /useLogUserStreak|logUserStreak|log-streak/);
+  }
+});
