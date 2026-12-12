@@ -1,0 +1,29 @@
+name: SEC-01 temporary dependency validation
+on:
+  push:
+    branches: [temp/sec-01-next-lockfile]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Resolve targeted Next.js upgrade
+        run: |
+          npm install --package-lock-only --ignore-scripts --save-exact next@15.5.29
+          npm ci --ignore-scripts
+          npm ls next react react-dom sharp eslint-config-next
+          node -e "if(require('next/package.json').version !== '15.5.29') process.exit(1)"
+      - name: Save candidate dependency files
+        uses: actions/upload-artifact@v4
+        with:
+          name: sec-01-dependency-files
+          path: |
+            package.json
+            package-lock.json
+      - name: Build
+        run: npm run build
