@@ -1,29 +1,32 @@
-name: SEC-01 temporary dependency validation
+name: SEC-01 artifact differential
 on:
   push:
     branches: [temp/sec-01-next-lockfile]
 permissions:
   contents: read
+  actions: read
 jobs:
-  validate:
+  diff:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-      - name: Resolve targeted Next.js upgrade
-        run: |
-          npm install --package-lock-only --ignore-scripts --save-exact next@15.5.29
-          npm ci --ignore-scripts
-          npm ls next react react-dom sharp eslint-config-next
-          node -e "if(require('next/package.json').version !== '15.5.29') process.exit(1)"
-      - name: Save candidate dependency files
-        uses: actions/upload-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
           name: sec-01-dependency-files
-          path: |
-            package.json
-            package-lock.json
-      - name: Build
-        run: npm run build
+          run-id: 49008171066
+          github-token: ${{ github.token }}
+          path: candidate
+      - name: Report exact package differential
+        run: |
+          node <<'NODE'
+          const fs=require('fs');
+          for(const file of ['package.json','package-lock.json']){
+            const old=JSON.parse(fs.readFileSync(file)), next=JSON.parse(fs.readFileSync('candidate/'+file));
+            if(file==='package.json'){console.log('MANIFEST '+JSON.stringify(next));continue;}
+            for(const key of Object.keys(next)) if(key!=='packages' && JSON.stringify(old[key])!==JSON.stringify(next[key])) throw Error('Unexpected top-level change '+key);
+            for(const key of Object.keys(old.packages)) if(!(key in next.packages)) console.log('REMOVE '+JSON.stringify(key));
+            for(const [key,val] of Object.entries(next.packages)) if(JSON.stringify(old.packages[key])!==JSON.stringify(val)) console.log('ENTRY '+JSON.stringify([key,val]));
+            console.log('ORDER '+JSON.stringify(Object.keys(next.packages)));
+          }
+          NODE
+          sha256sum candidate/package*.json
