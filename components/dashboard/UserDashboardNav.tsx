@@ -230,17 +230,17 @@ const UserDashboardNavbar = ({ showLogo = false }) => {
   const dropdownOptions = [
     {
       name: "Chat with Ọ̀rẹ́",
-      icon: "/userDashboard/isPremiumImage.svg",
+      icon: "/userDashboard/premium-chat.svg",
       path: "/premium/chat-with-ore",
     },
     {
       name: "Listen with Òwe",
-      icon: "/userDashboard/bag.svg",
+      icon: "/userDashboard/premium-headphones.svg",
       path: "/premium/listen-with-owe",
     },
     {
       name: "Pronounce with Pàrà",
-      icon: "/userDashboard/dropdownProfile.svg",
+      icon: "/userDashboard/premium-mic.svg",
       path: "/premium/pronounce-with-para",
     },
   ];
@@ -391,7 +391,7 @@ const UserDashboardNavbar = ({ showLogo = false }) => {
           backgroundColor={isPremiumRoute ? "#FFE933" : ""}
           icon={
             <Image
-              src={"/userDashboard/isPremiumImage.svg"}
+              src={isPremiumRoute ? "/userDashboard/premium-crown.svg" : "/userDashboard/premium-crown-inactive.svg"}
               height={45}
               width={45}
               alt="Icon image"
