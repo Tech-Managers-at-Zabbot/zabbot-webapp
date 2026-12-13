@@ -217,17 +217,17 @@ const AdminNavBar = ({ showLogo = false }) => {
   const dropdownOptions = [
     {
       name: "Chat with Ọ̀rẹ́",
-      icon: "/userDashboard/trophy.svg",
+      icon: "/userDashboard/premium-chat.svg",
       path: "",
     },
     {
       name: "Listen with Òwe",
-      icon: "/userDashboard/bag.svg",
+      icon: "/userDashboard/premium-headphones.svg",
       path: "/premium/listen-with-owe",
     },
     {
       name: "Pronounce with Pàrà",
-      icon: "/userDashboard/dropdownProfile.svg",
+      icon: "/userDashboard/premium-mic.svg",
       path: "/premium/pronounce-with-para",
     },
   ];
@@ -347,7 +347,7 @@ const AdminNavBar = ({ showLogo = false }) => {
           placeholder="Premium"
           icon={
             <Image
-              src={"/userDashboard/isPremiumImage.svg"}
+              src={"/userDashboard/premium-crown-inactive.svg"}
               height={45}
               width={45}
               alt="Icon image"
