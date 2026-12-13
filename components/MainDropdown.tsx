@@ -1,5 +1,5 @@
 "use client";
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { appColors } from "@/constants/colors";
 import { FaAngleDown } from "react-icons/fa6";
 import { FaAngleUp } from "react-icons/fa";
@@ -27,6 +27,7 @@ interface MainDropdownProps {
   isSetDropdown?: boolean;
   dropdownMaxWidth?: string;
   dropdownMinWidth?: string;
+  dismissOnOutside?: boolean;
 }
 
 const MainDropdown: React.FC<MainDropdownProps> = ({
@@ -43,10 +44,33 @@ const MainDropdown: React.FC<MainDropdownProps> = ({
   isSetDropdown = false,
   dropdownMaxWidth="",
   dropdownMinWidth = "220px",
+  dismissOnOutside = false,
 }) => {
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
+
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!dismissOnOutside || !isOpen) return;
+    const onOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !dropdownRef.current?.contains(event.target)) setIsOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", onOutside, true);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onOutside, true);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [dismissOnOutside, isOpen]);
 
   const toggleDropdown = () => setIsOpen(!isOpen);
 
@@ -66,12 +90,16 @@ const MainDropdown: React.FC<MainDropdownProps> = ({
 
   return (
     <div
+      ref={dropdownRef}
+      data-premium-open={dismissOnOutside && isOpen ? "true" : undefined}
       className={`relative leading-[145%] hover:text-[${textHoverColor}] ${
         mobile ? "w-full" : "w-auto"
       }`}
       style={{ fontFamily: "Lexend", color, fontWeight }}
     >
       <button
+        ref={triggerRef}
+        aria-expanded={isOpen}
         onClick={toggleDropdown}
         className={`${
           mobile ? "w-full px-4 py-3" : ""
