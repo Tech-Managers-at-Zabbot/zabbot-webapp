@@ -226,7 +226,7 @@ const AdminNavBar = ({ showLogo = false }) => {
       path: "/premium/listen-with-owe",
     },
     {
-      name: "Speech Feedback",
+      name: "Pronounce with Pàrà",
       icon: "/userDashboard/dropdownProfile.svg",
       path: "/premium/pronounce-with-para",
     },
