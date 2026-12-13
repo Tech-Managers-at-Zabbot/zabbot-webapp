@@ -1,7 +1,8 @@
 /* eslint-disable react-hooks/exhaustive-deps */
 "use client";
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
+import SignupTurnstile from "./SignupTurnstile";
 import { z } from "zod";
 import NormalInputField from "../NormalInputField";
 import { AiOutlineEye, AiOutlineEyeInvisible } from "react-icons/ai";
@@ -24,6 +25,10 @@ const MAX_EMAIL_LENGTH = 254;
 
 const RegisterAuth: React.FC = () => {
   const { getPageText, isPageLoading:isLanguageLoading } = usePageLanguage('signup');
+  const turnstileEnabled = process.env.NEXT_PUBLIC_TURNSTILE_ENABLED === "true";
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [challengeVersion, setChallengeVersion] = useState(0);
+  const submitting = useRef(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -235,7 +240,8 @@ useEffect(() => {
 
   const handleSubmit = async (e: any) => {
     e.preventDefault();
-    // setLoading(true)
+    if (submitting.current || (turnstileEnabled && !turnstileToken)) return;
+    submitting.current = true;
 
     // Final validation before submission
     try {
@@ -246,11 +252,11 @@ useEffect(() => {
 
       if (password !== confirmPassword) {
         // setLoading(false)
-        addAlert("Error", "Passwords do not match", "error");
+        return addAlert("Error", "Passwords do not match", "error");
       }
 
       if (!agreeToTerms) {
-        addAlert(
+        return addAlert(
           "Error",
           "Please agree to the Terms of Service and Privacy Policy",
           "error"
@@ -264,7 +270,8 @@ useEffect(() => {
         email: email.toLowerCase().trim(),
         password: password.trim(),
         confirmPassword: confirmPassword.trim(),
-        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        ...(turnstileEnabled ? { turnstileToken } : {})
       };
 
       await registerUser(userData, {
@@ -277,7 +284,7 @@ useEffect(() => {
           router.push(`/otp?email=${encodeURIComponent(userData.email)}`);
         },
         onError: (error: any) => {
-          console.error("Registration error:", error);
+          // Do not log Axios request bodies containing credentials.
           // setLoading(false); // Make sure to stop loading on error
           addAlert(
             "Error",
@@ -287,8 +294,11 @@ useEffect(() => {
           );
         },
       });
-    } catch (error: any) {
-      console.error("Validation error:", error);
+    } catch {
+      // Mutation errors are displayed by onError; never log signup credentials.
+    } finally {
+      submitting.current = false;
+      if (turnstileEnabled) { setTurnstileToken(""); setChallengeVersion(v => v + 1); }
     }
   };
 
@@ -493,8 +503,10 @@ useEffect(() => {
           </div>
         </div>
 
+        {turnstileEnabled && <SignupTurnstile key={challengeVersion} siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || ""} onToken={setTurnstileToken} />}
         <InAppButton
           disabled={
+            (turnstileEnabled && !turnstileToken) ||
             buttonDisabled ||
             isGoogleLoading ||
             registerUserLoading ||
