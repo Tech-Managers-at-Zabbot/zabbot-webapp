@@ -391,7 +391,7 @@ const UserDashboardNavbar = ({ showLogo = false }) => {
           backgroundColor={isPremiumRoute ? "#FFE933" : ""}
           icon={
             <Image
-              src={"/userDashboard/premium-crown.svg"}
+              src={isPremiumRoute ? "/userDashboard/premium-crown.svg" : "/userDashboard/premium-crown-inactive.svg"}
               height={45}
               width={45}
               alt="Icon image"
