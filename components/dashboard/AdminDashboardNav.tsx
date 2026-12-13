@@ -347,7 +347,7 @@ const AdminNavBar = ({ showLogo = false }) => {
           placeholder="Premium"
           icon={
             <Image
-              src={"/userDashboard/premium-crown.svg"}
+              src={"/userDashboard/premium-crown-inactive.svg"}
               height={45}
               width={45}
               alt="Icon image"
