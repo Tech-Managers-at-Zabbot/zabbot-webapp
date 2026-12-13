@@ -14,8 +14,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 9e3543b64755fd5304f9528c7efe6c0d34acae55
-      - run: test "$(git rev-parse HEAD)" = 9e3543b64755fd5304f9528c7efe6c0d34acae55
+          ref: 47be5ec87f81a4b435b921eb13269b06af5fab8c
+      - run: test "$(git rev-parse HEAD)" = 47be5ec87f81a4b435b921eb13269b06af5fab8c
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
