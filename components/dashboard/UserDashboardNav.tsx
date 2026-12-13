@@ -317,7 +317,7 @@ const UserDashboardNavbar = ({ showLogo = false }) => {
 
   return (
     <nav
-      className="z-50 flex justify-between items-center font-[700] text-xs lg:text-xs xl:text-sm leading-[100%] px-[5%] py-[16px] relative"
+      className="z-50 has-[[data-premium-open=true]]:z-[300] flex justify-between items-center font-[700] text-xs lg:text-xs xl:text-sm leading-[100%] px-[5%] py-[16px] relative"
       style={{ fontFamily: "Lexend", backgroundColor: backgroundColor }}
     >
       {/* Desktop Navigation */}
@@ -387,6 +387,7 @@ const UserDashboardNavbar = ({ showLogo = false }) => {
         <MainDropdown
           options={dropdownOptions}
           placeholder="Premium"
+          dismissOnOutside
           color={isPremiumRoute ? "#000000" : "#ffffff"}
           backgroundColor={isPremiumRoute ? "#FFE933" : ""}
           icon={
