@@ -1,6 +1,6 @@
 /* eslint-disable react/no-unescaped-entities */
 "use client";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { HiMenuAlt3 } from "react-icons/hi";
 import { useRouter } from "next/navigation";
@@ -16,6 +16,22 @@ import { MdOutlinePayments } from "react-icons/md";
 const SettingsBreadcrumb = ({ isDark }: { isDark: boolean }) => {
   const [isBreadcrumbOpen, setIsBreadcrumbOpen] = useState(false);
   const [iconSize, setIconSize] = useState(35);
+  const menuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!isBreadcrumbOpen) return;
+    const onOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !menuRef.current?.contains(event.target)) setIsBreadcrumbOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsBreadcrumbOpen(false);
+    };
+    document.addEventListener("pointerdown", onOutside, true);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onOutside, true);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [isBreadcrumbOpen]);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [logoutLoading, setLogoutLoading] = useState(false);
   const router = useRouter();
@@ -106,7 +122,7 @@ const handleLogout = async () => {
 
   ];
   return (
-    <div className="flex p-0 z-20 relative">
+    <div ref={menuRef} className="flex p-0 z-20 relative">
       <HiMenuAlt3
         color={isDark ? "#FFFAEB" : "#737477"}
         className="hover:cursor-pointer"
@@ -120,9 +136,11 @@ const handleLogout = async () => {
         >
           <ul className="p-2 flex flex-col gap-1 sm:gap-2">
             {dropdownOptions.map((option, index) => (
-              <li
-                key={index}
-                className={`flex items-center gap-2 font-medium leading-[145%] p-1.5 sm:p-2 ${!option.isActive
+              <li key={index}>
+              <button
+                type="button"
+                disabled={!option.isActive}
+                className={`w-full text-left flex items-center gap-2 font-medium leading-[145%] p-1.5 sm:p-2 ${!option.isActive
                   ? "hover:cursor-not-allowed"
                   : "hover:bg-gray-300 hover:cursor-pointer"
                   } rounded`}
@@ -153,6 +171,7 @@ const handleLogout = async () => {
                 >
                   {option.name}
                 </span>
+              </button>
               </li>
             ))}
           </ul>
