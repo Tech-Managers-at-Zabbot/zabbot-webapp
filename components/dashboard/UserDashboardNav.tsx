@@ -80,7 +80,7 @@ const UserDashboardNavbar = ({ showLogo = false }) => {
       name: "Achievements",
       route: "/user-settings?tab=achievements",
       iconPath: "/userDashboard/isAchievements.svg",
-      isActiveIconPath: "",
+      isActiveIconPath: "/userDashboard/isAchievements.svg",
       action: () => "",
       useAction: false,
       disabled: false,
@@ -150,7 +150,7 @@ const UserDashboardNavbar = ({ showLogo = false }) => {
       name: "Achievements",
       route: "/user-settings?tab=achievements",
       iconPath: "/userDashboard/isAchievements.svg",
-      isActiveIconPath: "",
+      isActiveIconPath: "/userDashboard/isAchievements.svg",
       action: () => "",
       useAction: false,
       disabled: false,
@@ -321,7 +321,7 @@ const UserDashboardNavbar = ({ showLogo = false }) => {
       style={{ fontFamily: "Lexend", backgroundColor: backgroundColor }}
     >
       {/* Desktop Navigation */}
-      <section className="hidden lg:flex gap-[20px] xl:gap-[60px]">
+      <section className="hidden lg:flex items-center gap-[20px] xl:gap-[60px]">
         {showLogo && (
           <div className="flex-shrink-0">
             <div className="relative w-[156px] h-[46.91px]">
