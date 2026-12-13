@@ -25,7 +25,7 @@ export function useRegisterUser() {
         // queryClient.invalidateQueries({queryKey: queryKeys.getTenantServiceRequests(data.property_id)});
       },
     onError: (error: any) => {
-      console.error("Error Registering User:", error);
+      // Signup errors are displayed by the form; avoid logging credentials.
       //   toast.error(error?.response?.data?.message || "Error creating space");
     },
   });
