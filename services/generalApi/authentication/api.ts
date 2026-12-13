@@ -9,6 +9,7 @@ export const registerUser = async (formData: {
   password: string;
   confirmPassword: string;
   timeZone: string;
+  turnstileToken?: string;
 }) => {
   const response = await axiosInstance.post("/users/auth/signup", formData, {
     headers: {
