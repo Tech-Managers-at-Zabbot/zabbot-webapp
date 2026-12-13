@@ -294,7 +294,7 @@ useEffect(() => {
           );
         },
       });
-    } catch (error: any) {
+    } catch {
       // Mutation errors are displayed by onError; never log signup credentials.
     } finally {
       submitting.current = false;
