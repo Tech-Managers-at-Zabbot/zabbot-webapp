@@ -1,0 +1,55 @@
+name: SEC-07 frontend exact-head validation
+on:
+  push:
+    branches: ["temp/sec-07-frontend-validation"]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_API_URL: https://example.invalid/api/v1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 867fcf3506cad604037d1bcf966287c4481fd69d
+      - run: test "$(git rev-parse HEAD)" = 867fcf3506cad604037d1bcf966287c4481fd69d
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: node --test tests/phase2-frontend-compatibility.test.cjs tests/para-phase2-feedback.test.cjs
+      - name: Signup source contract checks
+        run: |
+          node <<'EOF'
+          const a=require('node:assert/strict'),fs=require('node:fs');
+          const form=fs.readFileSync('components/authPage/RegisterAuth.tsx','utf8');
+          const widget=fs.readFileSync('components/authPage/SignupTurnstile.tsx','utf8');
+          const api=fs.readFileSync('services/generalApi/authentication/api.ts','utf8');
+          a.ok(form.includes('NEXT_PUBLIC_TURNSTILE_ENABLED === "true"'));
+          a.ok(form.includes('turnstileEnabled && !turnstileToken'));
+          a.ok(form.includes('turnstileEnabled ? { turnstileToken } : {}'));
+          a.ok(form.includes('setTurnstileToken(""); setChallengeVersion'));
+          a.ok(widget.includes('expired-callback'));
+          a.ok(widget.includes('error-callback'));
+          a.ok(widget.includes('action: "signup"'));
+          a.ok(widget.includes('api.remove(id)'));
+          a.ok(api.includes('turnstileToken?: string'));
+          a.ok(!form.includes('TURNSTILE_SECRET_KEY')&&!widget.includes('TURNSTILE_SECRET_KEY'));
+          console.log('Signup source contracts PASS');
+          EOF
+      - name: Build with protection disabled
+        env:
+          NEXT_PUBLIC_TURNSTILE_ENABLED: "false"
+        run: npm run build
+      - name: Build with protection enabled and public test key
+        env:
+          NEXT_PUBLIC_TURNSTILE_ENABLED: "true"
+          NEXT_PUBLIC_TURNSTILE_SITE_KEY: "1x00000000000000000000AA"
+        run: |
+          rm -rf .next
+          npm run build
