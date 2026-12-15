@@ -16,24 +16,19 @@ export function maskEmail(email: string): string {
     throw new Error('Invalid email format');
   }
   
+  const asterisks = '******';
   let maskedUsername: string;
-  
+
   if (username.length === 1) {
-    maskedUsername = username;
+    maskedUsername = asterisks;
   } else if (username.length === 2) {
-    maskedUsername = username[0] + '*';
-  } else if (username.length === 3) {
-    maskedUsername = username[0] + '*' + username[username.length - 1];
-  } else if (username.length === 4) {
-    maskedUsername = username[0] + '**' + username[username.length - 1];
+    maskedUsername = username[0] + asterisks;
+  } else if (username.length <= 4) {
+    maskedUsername = username[0] + asterisks + username[username.length - 1];
   } else {
-    const firstChar = username[0];
-    const lastTwoChars = username.slice(-2);
-    const middleLength = username.length - 3;
-    const asterisks = '*'.repeat(middleLength);
-    maskedUsername = firstChar + asterisks + lastTwoChars;
+    maskedUsername = username[0] + asterisks + username.slice(-2);
   }
-  
+
   return `${maskedUsername}@${domain}`;
 }
 
