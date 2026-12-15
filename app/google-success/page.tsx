@@ -74,7 +74,10 @@ function AuthHandler() {
 
         // Remove the code from browser history once redeemed.
         window.history.replaceState(window.history.state, "", "/google-success");
-        const destination = authType === "login" ? "user-dashboard" : "login";
+        const intent = Number(sessionStorage.getItem("zabbot_payment_google_intent"));
+        sessionStorage.removeItem("zabbot_payment_google_intent");
+        const paymentIntent = authType === "login" && intent > 0 && Date.now() >= intent && Date.now() - intent < 15 * 60 * 1000;
+        const destination = authType === "login" ? (paymentIntent ? "payment-method-update" : "user-dashboard") : "login";
         setRedirectPath(destination);
         router.replace(`/${destination}`);
       } catch {
