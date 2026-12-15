@@ -17,11 +17,8 @@ import { useAlert } from "next-alert";
 
 const OTP_LENGTH = 6;
 const emptyCode = () => Array<string>(OTP_LENGTH).fill("");
-// Temporary compatibility for codes issued before the backend rollout.
 const isCompleteCode = (digits: string[]) =>
-  /^[0-9]{6}$/.test(digits.join("")) ||
-  (digits.slice(0, 4).every((digit) => /^[0-9]$/.test(digit)) &&
-    digits.slice(4).every((digit) => digit === ""));
+  /^[0-9]{6}$/.test(digits.join(""));
 
 const OtpComponent: React.FC = () => {
    const { getPageText, isPageLoading: isLanguageLoading } =
@@ -54,7 +51,7 @@ const OtpComponent: React.FC = () => {
   const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
     e.preventDefault();
     const pasted = e.clipboardData.getData("text").trim();
-    if (!/^(?:[0-9]{4}|[0-9]{6})$/.test(pasted)) return;
+    if (!/^[0-9]{6}$/.test(pasted)) return;
     const next = emptyCode();
     pasted.split("").forEach((digit, index) => { next[index] = digit; });
     setCode(next);
@@ -131,7 +128,7 @@ const OtpComponent: React.FC = () => {
     e.preventDefault();
     const fullCode = code.join("");
     if (!isCompleteCode(code)) {
-      setError("Please enter the verification code from your email (4 or 6 digits).");
+      setError("Please enter the 6-digit verification code");
       return;
     }
 
