@@ -15,14 +15,22 @@ import { appColors } from "@/constants/colors";
 import { CustomSpinner } from "@/components/CustomSpinner";
 import { useAlert } from "next-alert";
 
+const OTP_LENGTH = 6;
+const emptyCode = () => Array<string>(OTP_LENGTH).fill("");
+// Temporary compatibility for codes issued before the backend rollout.
+const isCompleteCode = (digits: string[]) =>
+  /^[0-9]{6}$/.test(digits.join("")) ||
+  (digits.slice(0, 4).every((digit) => /^[0-9]$/.test(digit)) &&
+    digits.slice(4).every((digit) => digit === ""));
+
 const OtpComponent: React.FC = () => {
    const { getPageText, isPageLoading: isLanguageLoading } =
       usePageLanguage("otp");
-  const [code, setCode] = useState(["", "", "", ""]);
+  const [code, setCode] = useState(emptyCode);
   const [countdown, setCountdown] = useState(12);
   const [canResend, setCanResend] = useState(false);
   const [error, setError] = useState("");
-  const [disabler, setDisabler] = useState(true);
+  const disabler = !isCompleteCode(code);
   const searchParams = useSearchParams();
   const email = searchParams ? searchParams.get("email") : null;
   const userEmail = maskEmail(email || "");
@@ -43,19 +51,25 @@ const OtpComponent: React.FC = () => {
     return () => clearTimeout(timer);
   }, [countdown]);
 
-  useEffect(() => {
-    const fullCode = code.join("");
-    setDisabler(fullCode.length !== 4);
-  }, [code]);
+  const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    e.preventDefault();
+    const pasted = e.clipboardData.getData("text").trim();
+    if (!/^(?:[0-9]{4}|[0-9]{6})$/.test(pasted)) return;
+    const next = emptyCode();
+    pasted.split("").forEach((digit, index) => { next[index] = digit; });
+    setCode(next);
+    setError("");
+    document.getElementById(`code-${Math.min(pasted.length, OTP_LENGTH - 1)}`)?.focus();
+  };
 
   const handleCodeChange = (index: number, value: string) => {
-    if (!/^\d*$/.test(value)) return;
+    if (!/^[0-9]?$/.test(value)) return;
 
     const newCode = [...code];
     newCode[index] = value;
     setCode(newCode);
 
-    if (value && index < 3) {
+    if (value && index < OTP_LENGTH - 1) {
       const nextInput = document.getElementById(`code-${index + 1}`);
       if (nextInput) nextInput.focus();
     }
@@ -79,7 +93,7 @@ const OtpComponent: React.FC = () => {
   const handleResendCode = () => {
     setCountdown(30);
     setCanResend(false);
-    setCode(["", "", "", ""]);
+    setCode(emptyCode());
     setError("");
 
     if(!email){
@@ -116,8 +130,8 @@ const OtpComponent: React.FC = () => {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const fullCode = code.join("");
-    if (fullCode.length !== 4) {
-      setError("Please enter the 4-digit verification code");
+    if (!isCompleteCode(code)) {
+      setError("Please enter the verification code from your email (4 or 6 digits).");
       return;
     }
 
@@ -151,7 +165,7 @@ const OtpComponent: React.FC = () => {
         }
       }
     );
-    setCode(["", "", "", ""]);
+    setCode(emptyCode());
   };
 
     if (isLanguageLoading) {
@@ -176,7 +190,7 @@ const OtpComponent: React.FC = () => {
         onSubmit={handleSubmit}
         className="space-y-6 flex flex-col gap-[20px] md:gap-[30px]"
       >
-        <div className="flex justify-center space-x-4 md:space-x-10">
+        <div className="flex justify-center gap-1 sm:gap-3 md:gap-4">
           {code.map((digit, index) => (
             <input
               key={index}
@@ -186,12 +200,16 @@ const OtpComponent: React.FC = () => {
               value={digit}
               onChange={(e) => handleCodeChange(index, e.target.value)}
               onKeyDown={(e) => handleKeyDown(index, e)}
-              className="w-12 h-12 md:w-16 md:h-16 text-2xl md:text-3xl text-[#60646C] text-center border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              onPaste={handlePaste}
+              aria-label={`Verification code digit ${index + 1}`}
+              className="min-w-0 w-10 h-12 sm:w-12 md:w-16 md:h-16 text-2xl md:text-3xl text-[#60646C] text-center border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
               inputMode="numeric"
               pattern="[0-9]*"
             />
           ))}
         </div>
+
+        <p className="text-sm text-gray-500 text-center">Enter the code from your email. Older codes may have 4 digits.</p>
 
         {error && <p className="text-red-500 text-sm text-center">{error}</p>}
 
