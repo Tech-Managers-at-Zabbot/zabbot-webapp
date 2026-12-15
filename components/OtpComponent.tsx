@@ -209,8 +209,6 @@ const OtpComponent: React.FC = () => {
           ))}
         </div>
 
-        <p className="text-sm text-gray-500 text-center">Enter the code from your email. Older codes may have 4 digits.</p>
-
         {error && <p className="text-red-500 text-sm text-center">{error}</p>}
 
         <div className="text-center">
