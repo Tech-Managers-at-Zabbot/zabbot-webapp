@@ -999,3 +999,30 @@ test("Release 6: both dashboard implementations use Total Learners in English an
     assert.equal(Object.hasOwn(data, "active_learners"), false);
   }
 });
+
+test("Pàrà refreshes score caches after confirmed processing", async () => {
+  const { refreshParaPointsQueries } = loadTS("lib/points/refreshParaPointsQueries.ts");
+  const calls = [];
+  const client = {
+    cancelQueries: async ({queryKey}) => { calls.push(["cancel", ...queryKey]); },
+    invalidateQueries: async ({queryKey}) => { calls.push(["invalidate", ...queryKey]); },
+  };
+  for (const status of [undefined, "pending", "unavailable", "disabled"]) {
+    await refreshParaPointsQueries(client, status);
+  }
+  assert.deepEqual(calls, []);
+  const hook = loadTS("services/generalApi/pronounciations/mutation.ts", {
+    "@tanstack/react-query": { useQueryClient: () => client, useMutation: options => options },
+    "./api": {},
+    "@/lib/points/refreshParaPointsQueries": { refreshParaPointsQueries },
+  });
+  const mutation = hook.usePronunciationFeedback();
+  const feedback = {data: {pointsAwardStatus: "processed"}};
+  assert.equal(await mutation.onSuccess(feedback), feedback);
+  assert.deepEqual(calls, [
+    ["cancel", "leaderboard"], ["cancel", "getUserLeaderboard"], ["cancel", "my-points"],
+    ["invalidate", "leaderboard"], ["invalidate", "getUserLeaderboard"], ["invalidate", "my-points"],
+  ]);
+  const retry = fs.readFileSync(path.join(root, "components/general/ParaPointsStatus.tsx"), "utf8");
+  assert.match(retry, /setUpdated\("processed"\);\s*await refreshParaPointsQueries\(queryClient, "processed"\)/);
+});
