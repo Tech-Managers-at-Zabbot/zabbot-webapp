@@ -50,6 +50,7 @@ const LoginAuth: React.FC = () => {
     const rememberedEmail = localStorage.getItem(REMEMBERED_EMAIL_KEY);
     if (rememberedEmail) {
       setEmail(rememberedEmail);
+      setStayLoggedIn(true);
     } else {
       setEmail("");
     }
@@ -100,23 +101,25 @@ const LoginAuth: React.FC = () => {
           onSuccess: (data: Record<string, any>) => {
             setUserDetails(data?.data?.user);
             Cookies.set("userProfile", JSON.stringify(data?.data?.user), {
-              expires: stayLoggedIn ? 30 : 1,
+              ...(stayLoggedIn ? { expires: 30 } : {}),
               secure: true,
               sameSite: "strict",
             });
             Cookies.set("access_token", data?.data?.token, {
-              expires: stayLoggedIn ? 30 : 1,
+              ...(stayLoggedIn ? { expires: 30 } : {}),
               secure: true,
               sameSite: "strict",
             });
             Cookies.set("remember_me", stayLoggedIn ? "true" : "false", {
-              expires: stayLoggedIn ? 30 : 1,
+              ...(stayLoggedIn ? { expires: 30 } : {}),
               secure: true,
               sameSite: "strict",
             });
 
             if (stayLoggedIn) {
               localStorage.setItem(REMEMBERED_EMAIL_KEY, email.toLowerCase().trim());
+            } else {
+              localStorage.removeItem(REMEMBERED_EMAIL_KEY);
             }
 
             setError({

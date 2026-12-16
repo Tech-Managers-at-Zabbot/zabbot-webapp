@@ -15,7 +15,7 @@ const getAccessToken = () => Cookies.get("access_token");
 const setAccessToken = (token: string) => {
   const rememberMe = Cookies.get("remember_me") === "true";
   Cookies.set("access_token", token, {
-    expires: rememberMe ? 30 : 1,
+    ...(rememberMe ? { expires: 30 } : {}),
     secure: true,
     sameSite: 'strict'
   });
