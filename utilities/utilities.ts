@@ -46,6 +46,7 @@ export const getGoogleAuthErrorMessage = (error: string) => {
     'account_inactive_or_blocked': 'Your account is inactive or blocked, please contact us on bola@zabbot.com',
     'registration_failed': 'Registration failed. Please try again.',
     'login_failed': 'Login failed. Please try again.',
+    'google_security_verification_failed': 'Please complete the security verification again before registering with Google.',
     'google_missing_code': 'Google login did not return an authorization code.',
     'google_legacy_token_callback': 'Google returned the previous login callback format. Check the OAuth backend redirect configuration.',
     'google_legacy_user_callback': 'Google returned the previous user callback format. Check the OAuth backend deployment.',

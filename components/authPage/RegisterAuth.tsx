@@ -26,6 +26,7 @@ const MAX_EMAIL_LENGTH = 254;
 const RegisterAuth: React.FC = () => {
   const { getPageText, isPageLoading:isLanguageLoading } = usePageLanguage('signup');
   const turnstileEnabled = process.env.NEXT_PUBLIC_TURNSTILE_ENABLED === "true";
+  const googleProtectionEnabled = process.env.NEXT_PUBLIC_GOOGLE_REGISTRATION_PROTECTION_ENABLED === "true";
   const [turnstileToken, setTurnstileToken] = useState("");
   const [challengeVersion, setChallengeVersion] = useState(0);
   const submitting = useRef(false);
@@ -67,7 +68,15 @@ const passwordSchema = z
         );
     }
 
-    return initiateGoogleRegistration()
+    if (submitting.current || isGoogleLoading || (googleProtectionEnabled && !turnstileToken)) return;
+    submitting.current = true;
+    try {
+      initiateGoogleRegistration(googleProtectionEnabled ? turnstileToken : undefined);
+    } catch {
+      submitting.current = false;
+      if (googleProtectionEnabled) { setTurnstileToken(""); setChallengeVersion(v => v + 1); }
+      addAlert("Error", "Could not start Google registration. Please try again.", "error");
+    }
   }
   const router = useRouter();
   const { mutateAsync: registerUser, isPending: registerUserLoading } =
@@ -298,7 +307,7 @@ useEffect(() => {
       // Mutation errors are displayed by onError; never log signup credentials.
     } finally {
       submitting.current = false;
-      if (turnstileEnabled) { setTurnstileToken(""); setChallengeVersion(v => v + 1); }
+      if (turnstileEnabled || googleProtectionEnabled) { setTurnstileToken(""); setChallengeVersion(v => v + 1); }
     }
   };
 
@@ -503,7 +512,7 @@ useEffect(() => {
           </div>
         </div>
 
-        {turnstileEnabled && <SignupTurnstile key={challengeVersion} siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || ""} onToken={setTurnstileToken} />}
+        {(turnstileEnabled || googleProtectionEnabled) && <SignupTurnstile key={challengeVersion} siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || ""} onToken={setTurnstileToken} />}
         <InAppButton
           disabled={
             (turnstileEnabled && !turnstileToken) ||
@@ -533,7 +542,7 @@ useEffect(() => {
         </div>
 
         <InAppButton
-          disabled={isGoogleLoading || registerUserLoading || isLoginRedirect}
+          disabled={(googleProtectionEnabled && !turnstileToken) || isGoogleLoading || registerUserLoading || isLoginRedirect}
           disabledColor={appColors.gray300}
           borderRadius="50px"
           height="58px"

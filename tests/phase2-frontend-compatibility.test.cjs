@@ -1039,3 +1039,16 @@ test("Remember Me restores preference, clears opted-out email and uses session c
   assert.match(server, /httpOnly: true, secure: true, sameSite: "strict"/);
   assert.match(server, /\.\.\.\(stayLoggedIn \? \{ maxAge: 60 \* 24 \* 60 \* 60 \} : \{\}\)/);
 });
+
+test("Google registration shares signup challenge and posts without changing Google login", () => {
+  const signup = fs.readFileSync(path.join(root, "components/authPage/RegisterAuth.tsx"), "utf8");
+  assert.equal((signup.match(/<SignupTurnstile\b/g) || []).length, 1);
+  assert.ok(signup.includes("googleProtectionEnabled && !turnstileToken"));
+  assert.ok(signup.includes("initiateGoogleRegistration(googleProtectionEnabled ? turnstileToken : undefined)"));
+  const api = fs.readFileSync(path.join(root, "services/generalApi/authentication/api.ts"), "utf8");
+  assert.ok(api.includes('form.method = "POST"'));
+  assert.ok(api.includes("timezone: getUserTimezone(), turnstileToken"));
+  assert.ok(api.includes('export const initiateGoogleLogin = () => beginGoogleOAuth("login");'));
+  assert.ok(api.includes('return beginGoogleOAuth("register");'));
+  assert.ok(!api.includes('searchParams.set("turnstileToken"'));
+});
