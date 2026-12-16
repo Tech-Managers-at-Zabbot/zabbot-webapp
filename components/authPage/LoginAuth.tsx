@@ -128,7 +128,7 @@ const LoginAuth: React.FC = () => {
               "Login Successful, welcome to Zabbot",
               "success"
             );
-            router.push("/user-dashboard");
+            router.push(searchParams.get("referer") === "upcoming_invoice" ? "/payment-method-update" : "/user-dashboard");
           },
           onError: (error: any) => {
             setIsResetLoading(false);
@@ -364,7 +364,14 @@ const LoginAuth: React.FC = () => {
             width="100%"
             color="#007AB2"
             border="1px solid #84D8FF"
-            onClick={initiateGoogleSignIn}
+            onClick={() => {
+              if (searchParams.get("referer") === "upcoming_invoice") {
+                sessionStorage.setItem("zabbot_payment_google_intent", String(Date.now()));
+              } else {
+                sessionStorage.removeItem("zabbot_payment_google_intent");
+              }
+              initiateGoogleSignIn();
+            }}
             isShadowShow={false}
           >
             {isGoogleAuthLoading ? (
