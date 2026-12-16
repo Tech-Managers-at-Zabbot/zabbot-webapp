@@ -53,6 +53,7 @@ export const loginUser = async (formData: {
   password: string;
   stayLoggedIn: boolean;
   timeZone: string;
+  turnstileToken?: string;
 }) => {
   const response = await axios.post("/api/auth/session/login", formData, {
     headers: {
