@@ -1079,3 +1079,44 @@ test("registration verification keeps refresh token server-side and rejects inco
   assert.equal((await POST(request)).status, 502);
   assert.equal(cookie, undefined);
 });
+
+test("login challenge is independent of signup and Google login", () => {
+  const login = fs.readFileSync(path.join(root, "components/authPage/LoginAuth.tsx"), "utf8");
+  const widget = fs.readFileSync(path.join(root, "components/authPage/SignupTurnstile.tsx"), "utf8");
+  assert.equal((login.match(/<SignupTurnstile\b/g) || []).length, 1);
+  assert.ok(login.includes('NEXT_PUBLIC_LOGIN_TURNSTILE_ENABLED === "true"'));
+  assert.ok(login.includes('action="login"'));
+  assert.ok(widget.includes('action = "signup"'));
+  assert.match(login, /if \(submitting.current \|\| isLoginLoading \|\| buttonDisabled \|\| \(turnstileEnabled && !turnstileToken\)\) return/);
+  assert.match(login, /onError: \(error: any\) => \{\s*submitting.current = false;\s*resetChallenge\(\)/);
+  assert.match(login, /setTurnstileToken\(""\); setChallengeVersion/);
+  assert.ok(login.includes("...(turnstileEnabled ? { turnstileToken } : {})"));
+  const google = login.slice(login.indexOf('getPageText("or")'));
+  assert.ok(google.includes("initiateGoogleSignIn()"));
+  assert.ok(!google.includes("!turnstileToken"));
+  assert.ok(!login.includes('console.log("Login error:"'));
+});
+
+test("login BFF forwards challenge and never sets session cookie on rejection", async () => {
+  let cookie, forwarded;
+  let upstream = { ok: false, status: 400 };
+  let data = { message: "Security verification failed" };
+  const { POST } = loadTS("app/api/auth/session/login/route.ts", {
+    "next/server": { NextResponse: { json: (body, options) => ({ body, status: options?.status || 200, headers: new Map() }) } },
+    "@/lib/sessionServer": {
+      backendAuthUrl: (route) => route,
+      proxyPost: async (route, payload) => { forwarded = [route, payload]; return { response: upstream, data }; },
+      setRefreshCookie: (_response, token, remember) => { cookie = [token, remember]; },
+    },
+  });
+  const payload = { email: "test@example.com", password: "test-only", turnstileToken: "challenge", stayLoggedIn: true };
+  const request = { json: async () => payload };
+  assert.equal((await POST(request)).status, 400);
+  assert.deepEqual(forwarded, ["login", payload]);
+  assert.equal(cookie, undefined);
+  upstream = { ok: true, status: 200 };
+  data = { data: { token: "access", refreshToken: "refresh" } };
+  const success = await POST(request);
+  assert.equal(success.body.data.refreshToken, undefined);
+  assert.deepEqual(cookie, ["refresh", true]);
+});
