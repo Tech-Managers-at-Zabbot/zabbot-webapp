@@ -120,9 +120,10 @@ export function useResetPassword() {
 export function useGoogleAuth() {
   const [isLoading, setIsLoading] = useState(false);
 
-  const initiateGoogleRegistration = () => {
+  const initiateGoogleRegistration = (turnstileToken?: string) => {
     setIsLoading(true);
-    initiateGoogleRegister();
+    try { initiateGoogleRegister(turnstileToken); }
+    catch (error) { setIsLoading(false); throw error; }
   };
 
   const initiateGoogleSignIn = () => {
