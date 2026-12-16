@@ -77,7 +77,7 @@ function AuthHandler() {
         const intent = Number(sessionStorage.getItem("zabbot_payment_google_intent"));
         sessionStorage.removeItem("zabbot_payment_google_intent");
         const paymentIntent = authType === "login" && intent > 0 && Date.now() >= intent && Date.now() - intent < 15 * 60 * 1000;
-        const destination = authType === "login" ? (paymentIntent ? "payment-method-update" : "user-dashboard") : "login";
+        const destination = paymentIntent ? "payment-method-update" : "user-dashboard";
         setRedirectPath(destination);
         router.replace(`/${destination}`);
       } catch {

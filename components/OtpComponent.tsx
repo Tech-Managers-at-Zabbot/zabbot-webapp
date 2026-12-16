@@ -14,6 +14,8 @@ import {
 import { appColors } from "@/constants/colors";
 import { CustomSpinner } from "@/components/CustomSpinner";
 import { useAlert } from "next-alert";
+import Cookies from "js-cookie";
+import { useUser } from "@/contexts/UserContext";
 
 const OTP_LENGTH = 6;
 const emptyCode = () => Array<string>(OTP_LENGTH).fill("");
@@ -33,6 +35,7 @@ const OtpComponent: React.FC = () => {
   const userEmail = maskEmail(email || "");
   const { addAlert } = useAlert();
   const router = useRouter();
+  const { setUserDetails } = useUser();
   const { mutate: verifyUserEmail, isPending: isVerifyLoading } =
     useVerifyUserEmail();
   const { mutate: resendVerificationOtp, isPending: isResendingVerification } =
@@ -143,12 +146,22 @@ const OtpComponent: React.FC = () => {
     verifyUserEmail(
       { email: email || "", otp: fullCode },
       {
-        onSuccess: () => {
+        onSuccess: (data: any) => {
           setError("");
-          router.push(`/login`);
+          const session = data?.data;
+          if (!session?.token || !session?.user) {
+            addAlert("Error", "Automatic login unavailable. Please log in.", "error");
+            router.replace("/login");
+            return;
+          }
+          Cookies.set("userProfile", JSON.stringify(session.user), { secure: true, sameSite: "strict" });
+          Cookies.set("access_token", session.token, { secure: true, sameSite: "strict" });
+          Cookies.set("remember_me", "false", { secure: true, sameSite: "strict" });
+          setUserDetails(session.user);
+          router.replace("/user-dashboard");
           addAlert(
             "Success",
-            "Your account has been successfully verified, redirecting to login",
+            "Your account has been successfully verified. Welcome to Zabbot",
             "success"
           );
         },
