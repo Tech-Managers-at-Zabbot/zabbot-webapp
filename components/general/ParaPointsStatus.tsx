@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { refreshParaPointsQueries } from "@/lib/points/refreshParaPointsQueries";
 import axiosInstance from "@/services/axiosInstance";
 
 type PointsStatus = "processed" | "pending" | "unavailable" | "disabled";
@@ -9,6 +11,7 @@ type PointsStatus = "processed" | "pending" | "unavailable" | "disabled";
  * fabricated score or claim an award from the browser.
  */
 export default function ParaPointsStatus({ status }: { status?: PointsStatus }) {
+  const queryClient = useQueryClient();
   const [updated, setUpdated] = useState<PointsStatus | null>(null);
   const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState("");
@@ -22,6 +25,7 @@ export default function ParaPointsStatus({ status }: { status?: PointsStatus }) 
       const response = await axiosInstance.post("/pronunciation/pronunciations/points/reconcile");
       if (Number(response.data?.data?.pending ?? 1) === 0) {
         setUpdated("processed");
+        await refreshParaPointsQueries(queryClient, "processed");
       } else {
         setError("Your verified points are still queued. You can try again later.");
       }
