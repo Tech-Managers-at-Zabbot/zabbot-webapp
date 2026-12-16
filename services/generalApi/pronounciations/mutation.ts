@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
- import { useMutation, useQuery } from "@tanstack/react-query";
+ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getPronunciationList, getPronunciationById, addPronunciation, pronunciationFeedback } from "./api";
+import { refreshParaPointsQueries } from "@/lib/points/refreshParaPointsQueries";
 
 export function useGetAllPronunciation() {
   return useQuery({
@@ -33,11 +34,12 @@ export function useAddPronunciation() {
 
 // getPronunciationFeedback
 export function usePronunciationFeedback() {
+  const queryClient = useQueryClient();
   return useMutation({
    mutationFn: ({ id, payload }: { id: string; payload: FormData }) =>
       pronunciationFeedback(id, payload),
     onSuccess: async (data) => {
-      // Handle success (e.g., show a success message)
+      await refreshParaPointsQueries(queryClient, data?.data?.pointsAwardStatus);
       return data;
     },
     onError: (error) => {
