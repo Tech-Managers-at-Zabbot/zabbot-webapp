@@ -104,7 +104,29 @@ const beginGoogleOAuth = (action: "login" | "register") => {
   window.location.assign(url.toString());
 };
 
-export const initiateGoogleRegister = () => beginGoogleOAuth("register");
+export const initiateGoogleRegister = (turnstileToken?: string) => {
+  if (process.env.NEXT_PUBLIC_GOOGLE_REGISTRATION_PROTECTION_ENABLED !== "true") {
+    return beginGoogleOAuth("register");
+  }
+  const baseUrl = process.env.NEXT_PUBLIC_API_URL;
+  if (!baseUrl || !turnstileToken) throw new Error("Security verification unavailable");
+  const url = new URL(`${baseUrl.replace(/\/$/, "")}/users/auth/google/register`);
+  // Top-level POST allows the backend to set its first-party OAuth binding cookie.
+  // The Turnstile credential must never appear in the URL.
+  const form = document.createElement("form");
+  form.method = "POST";
+  form.action = url.toString();
+  form.style.display = "none";
+  for (const [name, value] of Object.entries({ timezone: getUserTimezone(), turnstileToken })) {
+    const input = document.createElement("input");
+    input.type = "hidden";
+    input.name = name;
+    input.value = value;
+    form.appendChild(input);
+  }
+  document.body.appendChild(form);
+  try { form.submit(); } finally { form.remove(); }
+};
 
 export const initiateGoogleLogin = () => beginGoogleOAuth("login");
 
