@@ -1,7 +1,7 @@
 /* eslint-disable react-hooks/exhaustive-deps */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import NormalInputField from "../NormalInputField";
 import { AiOutlineEye, AiOutlineEyeInvisible } from "react-icons/ai";
 import InAppButton from "../InAppButton";
@@ -22,11 +22,20 @@ import { getGoogleAuthErrorMessage } from "@/utilities/utilities";
 import { usePageLanguage } from "@/contexts/LanguageContext";
 import { useUser } from "@/contexts/UserContext";
 
+import SignupTurnstile from "./SignupTurnstile";
+
 const REMEMBERED_EMAIL_KEY = "remembered_email";
 
 const LoginAuth: React.FC = () => {
   const { getPageText, isPageLoading: isLanguageLoading } =
     usePageLanguage("login");
+  const turnstileEnabled = process.env.NEXT_PUBLIC_LOGIN_TURNSTILE_ENABLED === "true";
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [challengeVersion, setChallengeVersion] = useState(0);
+  const submitting = useRef(false);
+  const resetChallenge = () => {
+    if (turnstileEnabled) { setTurnstileToken(""); setChallengeVersion(v => v + 1); }
+  };
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -80,6 +89,7 @@ const LoginAuth: React.FC = () => {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting.current || isLoginLoading || buttonDisabled || (turnstileEnabled && !turnstileToken)) return;
     if (!email || !password) {
       setError({
         emailError: !email,
@@ -87,6 +97,7 @@ const LoginAuth: React.FC = () => {
       });
       return;
     }
+    submitting.current = true;
     setIsResetLoading(true);
     setIscreateAccountLoading(true);
     try {
@@ -96,6 +107,7 @@ const LoginAuth: React.FC = () => {
           password: password.trim(),
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           stayLoggedIn,
+          ...(turnstileEnabled ? { turnstileToken } : {}),
         },
         {
           onSuccess: (data: Record<string, any>) => {
@@ -134,6 +146,8 @@ const LoginAuth: React.FC = () => {
             router.push(searchParams.get("referer") === "upcoming_invoice" ? "/payment-method-update" : "/user-dashboard");
           },
           onError: (error: any) => {
+            submitting.current = false;
+            resetChallenge();
             setIsResetLoading(false);
             setIscreateAccountLoading(false);
 
@@ -155,8 +169,9 @@ const LoginAuth: React.FC = () => {
           },
         }
       );
-    } catch (error: any) {
-      console.log("Login error:", error);
+    } catch {
+      submitting.current = false;
+      resetChallenge();
       addAlert("error", "Login failed. Please try again.", "error");
     } finally {
       setIsResetLoading(false);
@@ -321,6 +336,7 @@ const LoginAuth: React.FC = () => {
           </div>
         </div>
 
+        {turnstileEnabled && <SignupTurnstile key={challengeVersion} action="login" siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || ""} onToken={setTurnstileToken} />}
         <div className="">
           <InAppButton
             disabled={
@@ -328,7 +344,7 @@ const LoginAuth: React.FC = () => {
               isLoginLoading ||
               isResetLoading ||
               isCreateAccountLoading ||
-              buttonDisabled
+              buttonDisabled || (turnstileEnabled && !turnstileToken)
             }
             disabledColor={appColors.disabledButtonBlue}
             background={appColors.darkRoyalBlueForBtn}

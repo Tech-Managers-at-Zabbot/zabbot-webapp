@@ -76,7 +76,7 @@ export function useLoginUser() {
       // queryClient.invalidateQueries({queryKey: queryKeys.getTenantServiceRequests(data.property_id)});
     },
     onError: (error: any) => {
-      console.error("Error logging in user:", error);
+      // Login errors are displayed by the form; never log credential-bearing request objects.
       //   toast.error(error?.response?.data?.message || "Error creating space");
     },
   });

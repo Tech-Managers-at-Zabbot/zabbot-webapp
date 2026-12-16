@@ -8,8 +8,8 @@ type Turnstile = {
 };
 const client = () => (window as Window & { turnstile?: Turnstile }).turnstile;
 
-export default function SignupTurnstile({ siteKey, onToken }: {
-  siteKey: string; onToken: (token: string) => void;
+export default function SignupTurnstile({ siteKey, onToken, action = "signup" }: {
+  siteKey: string; onToken: (token: string) => void; action?: "signup" | "login";
 }) {
   const container = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
@@ -22,7 +22,7 @@ export default function SignupTurnstile({ siteKey, onToken }: {
     let id: string | undefined;
     try {
       id = api.render(container.current, {
-        sitekey: siteKey, action: "signup", theme: "auto", size: "flexible",
+        sitekey: siteKey, action, theme: "auto", size: "flexible",
         callback: (token: string) => { if (active) { setFailed(false); onToken(token); } },
         "expired-callback": () => { if (active) onToken(""); },
         "timeout-callback": () => { if (active) { onToken(""); setFailed(true); } },
@@ -31,7 +31,7 @@ export default function SignupTurnstile({ siteKey, onToken }: {
       });
     } catch { setFailed(true); onToken(""); }
     return () => { active = false; if (id !== undefined) api.remove(id); };
-  }, [ready, siteKey, onToken]);
+  }, [ready, siteKey, onToken, action]);
   return <div className="w-full">
     {siteKey && <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
       strategy="afterInteractive" onReady={() => setReady(true)}
