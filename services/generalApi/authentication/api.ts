@@ -23,8 +23,8 @@ export const verifyUserOtp = async (formData: {
   email: string;
   otp: string;
 }) => {
-  const response = await axiosInstance.post(
-    "/users/auth/verify-user",
+  const response = await axios.post(
+    "/api/auth/session/verify",
     formData,
     {
       headers: {
