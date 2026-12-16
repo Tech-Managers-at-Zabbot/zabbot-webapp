@@ -1,5 +1,5 @@
 "use client";
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Head from "next/head";
 import LandingPageNavbar from "@/components/landingPage/landingNav";
 import HeroSection from "@/components/landingPage/Hero";
@@ -14,6 +14,11 @@ import { Modal } from "@/components/general/Modal";
 // import QuestionsSection from "@/components/landingPage/QuestionsSection";
 
 const Home = () => {
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("referer") === "upcoming_invoice") {
+      window.location.replace("/payment-method-update");
+    }
+  }, []);
   const [heroLoginRedirect, setHeroLoginRedirect] = useState(false);
   const [heroWatchDemoRedirect, setHeroWatchDemoRedirect] = useState(false);
   const [subscriptionModalOpen, setSubScriptionModalOpen] = useState(false);
