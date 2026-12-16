@@ -58,7 +58,7 @@ export default function PaymentMethodUpdate() {
           <p role="alert" className="text-sm leading-relaxed text-[#60646C]">{message}</p>
           {failure === "session" && <button className="w-full rounded-full bg-[#012657] px-5 py-3 text-white font-medium" onClick={() => window.location.reload()}>Try again</button>}
           <a className="w-full rounded-full border border-[#012657] px-5 py-3 text-[#012657] font-medium" href="/user-settings?tab=payment">Payment History</a>
-          <a className="text-sm underline text-[#007AB2]" href="/login?referer=upcoming_invoice">Sign in</a>
+          {failure === "session" && <a className="text-sm underline text-[#007AB2]" href="/login?referer=upcoming_invoice">Sign in</a>}
         </> : <div role="status" className="flex flex-col items-center gap-3">
           <span aria-hidden="true" className="h-8 w-8 rounded-full border-4 border-[#E3EFFC] border-t-[#012657] animate-spin" />
           <p className="text-sm text-[#60646C]">Opening secure Stripe payment update...</p>
