@@ -169,7 +169,7 @@ const LoginAuth: React.FC = () => {
           },
         }
       );
-    } catch (error: any) {
+    } catch {
       submitting.current = false;
       resetChallenge();
       addAlert("error", "Login failed. Please try again.", "error");
