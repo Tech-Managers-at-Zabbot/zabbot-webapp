@@ -1052,3 +1052,30 @@ test("Google registration shares signup challenge and posts without changing Goo
   assert.ok(api.includes('return beginGoogleOAuth("register");'));
   assert.ok(!api.includes('searchParams.set("turnstileToken"'));
 });
+
+test("registration verification keeps refresh token server-side and rejects incomplete sessions", async () => {
+  let cookie;
+  let upstream = { ok: true, status: 200 };
+  let data = { data: { token: "access", refreshToken: "refresh", user: { id: "learner" } } };
+  const { POST } = loadTS("app/api/auth/session/verify/route.ts", {
+    "next/server": { NextResponse: { json: (body, options) => ({ body, status: options?.status || 200, headers: new Map() }) } },
+    "@/lib/sessionServer": {
+      backendAuthUrl: (route) => route,
+      proxyPost: async () => ({ response: upstream, data }),
+      setRefreshCookie: (_response, token, remember) => { cookie = [token, remember]; },
+    },
+  });
+  const request = { json: async () => ({ email: "test@example.com", otp: "123456" }) };
+  const success = await POST(request);
+  assert.equal(success.status, 200);
+  assert.equal(success.body.data.refreshToken, undefined);
+  assert.deepEqual(cookie, ["refresh", false]);
+  cookie = undefined;
+  upstream = { ok: false, status: 401 };
+  assert.equal((await POST(request)).status, 401);
+  assert.equal(cookie, undefined);
+  upstream = { ok: true, status: 200 };
+  data = { data: { token: "access" } };
+  assert.equal((await POST(request)).status, 502);
+  assert.equal(cookie, undefined);
+});
