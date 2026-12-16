@@ -1026,3 +1026,16 @@ test("Pàrà refreshes score caches after confirmed processing", async () => {
   const retry = fs.readFileSync(path.join(root, "components/general/ParaPointsStatus.tsx"), "utf8");
   assert.match(retry, /setUpdated\("processed"\);\s*await refreshParaPointsQueries\(queryClient, "processed"\)/);
 });
+
+test("Remember Me restores preference, clears opted-out email and uses session cookies", () => {
+  const login = fs.readFileSync(path.join(root, "components/authPage/LoginAuth.tsx"), "utf8");
+  assert.match(login, /setEmail\(rememberedEmail\);\s*setStayLoggedIn\(true\);/);
+  assert.match(login, /localStorage\.setItem\(REMEMBERED_EMAIL_KEY,[^;]+;\s*\} else \{\s*localStorage\.removeItem\(REMEMBERED_EMAIL_KEY\)/);
+  assert.equal((login.match(/\.\.\.\(stayLoggedIn \? \{ expires: 30 \} : \{\}\)/g) || []).length, 3);
+  assert.ok(login.includes('searchParams.get("referer") === "upcoming_invoice" ? "/payment-method-update" : "/user-dashboard"'));
+  const refresh = fs.readFileSync(path.join(root, "services/axiosInstance.ts"), "utf8");
+  assert.match(refresh, /\.\.\.\(rememberMe \? \{ expires: 30 \} : \{\}\)/);
+  const server = fs.readFileSync(path.join(root, "lib/sessionServer.ts"), "utf8");
+  assert.match(server, /httpOnly: true, secure: true, sameSite: "strict"/);
+  assert.match(server, /\.\.\.\(stayLoggedIn \? \{ maxAge: 60 \* 24 \* 60 \* 60 \} : \{\}\)/);
+});
