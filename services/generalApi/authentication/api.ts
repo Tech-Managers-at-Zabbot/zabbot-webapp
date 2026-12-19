@@ -1,6 +1,7 @@
 import { getUserTimezone } from "@/utilities/utilities";
 import axiosInstance from "../../axiosInstance";
 import axios from "axios";
+import { PasswordRecoveryError } from "@/lib/passwordRecovery";
 
 export const registerUser = async (formData: {
   firstName: string;
@@ -63,35 +64,30 @@ export const loginUser = async (formData: {
   return response.data;
 };
 
-export const requestPasswordResetLink = async (formData: { email: string }) => {
-  const response = await axiosInstance.post(
-    "/users/auth/reset-password-request",
-    formData,
-    {
-      headers: {
-        "Content-Type": "application/json",
-      },
-    }
-  );
-  return response.data;
-};
+// Password recovery is public; do not attach access tokens or trigger the
+// authenticated client's session refresh/redirect interceptors on its errors.
+const passwordRecoveryApi = axios.create({
+  baseURL: process.env.NEXT_PUBLIC_API_URL,
+  headers: { "Content-Type": "application/json" },
+});
+
+async function postPasswordRecovery(path: string, payload: object): Promise<void> {
+  try {
+    await passwordRecoveryApi.post(path, payload);
+    // Do not retain or expose the downstream body, even on legacy backends.
+  } catch (error: unknown) {
+    throw new PasswordRecoveryError(axios.isAxiosError(error) ? error.response?.status : undefined);
+  }
+}
+
+export const requestPasswordResetLink = async (formData: { email: string; turnstileToken?: string }) =>
+  postPasswordRecovery("/users/auth/reset-password-request", formData);
 
 export const resetPassword = async (formData: {
   token: string;
   newPassword: string;
   confirmNewPassword: string;
-}) => {
-  const response = await axiosInstance.post(
-    "/users/auth/reset-password",
-    formData,
-    {
-      headers: {
-        "Content-Type": "application/json",
-      },
-    }
-  );
-  return response.data;
-};
+}) => postPasswordRecovery("/users/auth/reset-password", formData);
 
 // Keep Google OAuth on the exact same backend as Zabbot's other STAGING APIs.
 // Separate build-time Google URLs can accidentally point at a different deployment.
