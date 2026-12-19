@@ -9,7 +9,7 @@ type Turnstile = {
 const client = () => (window as Window & { turnstile?: Turnstile }).turnstile;
 
 export default function SignupTurnstile({ siteKey, onToken, action = "signup" }: {
-  siteKey: string; onToken: (token: string) => void; action?: "signup" | "login";
+  siteKey: string; onToken: (token: string) => void; action?: "signup" | "login" | "password-reset";
 }) {
   const container = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
