@@ -83,36 +83,18 @@ export function useLoginUser() {
 }
 
 export function useRequestPasswordLink() {
-  // const queryClient = useQueryClient();
   return useMutation({
     mutationFn: requestPasswordResetLink,
-    onSuccess: async () =>
-    // data
-    {
-      //   toast.success(data?.message || "Service Request Created Successfully");
-      // queryClient.invalidateQueries({queryKey: queryKeys.getTenantServiceRequests(data.property_id)});
-    },
-    onError: (error: any) => {
-      console.error("Error requesting password link:", error);
-      //   toast.error(error?.response?.data?.message || "Error creating space");
-    },
+    retry: false,
+    gcTime: 0,
   });
 }
 
 export function useResetPassword() {
-  // const queryClient = useQueryClient();
   return useMutation({
     mutationFn: resetPassword,
-    onSuccess: async () =>
-    // data
-    {
-      //   toast.success(data?.message || "Service Request Created Successfully");
-      // queryClient.invalidateQueries({queryKey: queryKeys.getTenantServiceRequests(data.property_id)});
-    },
-    onError: (error: any) => {
-      console.error("Error resetting password:", error);
-      //   toast.error(error?.response?.data?.message || "Error creating space");
-    },
+    retry: false,
+    gcTime: 0,
   });
 }
 
