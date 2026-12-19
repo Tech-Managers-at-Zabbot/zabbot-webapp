@@ -3,6 +3,9 @@ import ForgotPassword from "@/components/changePasswordFlow/ForgotPasswordCompon
 import Navbar from "@/components/general/Navbar";
 import Head from "next/head";
 
+// Never serve a cached password-recovery document.
+export const dynamic = "force-dynamic";
+
 const ChangePassword = () => {
   return (
     <div>
