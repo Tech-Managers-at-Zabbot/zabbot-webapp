@@ -1,7 +1,7 @@
 /* eslint-disable react-hooks/exhaustive-deps */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { z } from "zod";
 import InAppButton from "../InAppButton";
 import NormalInputField from "../NormalInputField";
@@ -13,6 +13,8 @@ import { useRouter } from "next/navigation";
 import { CustomSpinner } from "../CustomSpinner";
 import { useRequestPasswordLink } from "@/services/generalApi/authentication/mutation";
 import { usePageLanguage } from "@/contexts/LanguageContext";
+import SignupTurnstile from "../authPage/SignupTurnstile";
+import { PASSWORD_RESET_CONFIRMATION, passwordResetRequestErrorMessage, isLegacyIneligibleRecovery } from "@/lib/passwordRecovery";
 
 
 
@@ -26,12 +28,29 @@ const ForgotPassword: React.FC = () => {
       .email(getPageText("email_spec")),
   });
   
+  const turnstileEnabled = process.env.NEXT_PUBLIC_PASSWORD_RESET_TURNSTILE_ENABLED === "true";
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [challengeVersion, setChallengeVersion] = useState(0);
+  const submitting = useRef(false);
+  const resetChallenge = () => {
+    if (turnstileEnabled) {
+      setTurnstileToken("");
+      setChallengeVersion(v => v + 1);
+    }
+  };
+
+  // The language-loading screen unmounts the widget; its old challenge must
+  // not enable submission when the form is rendered again.
+  useEffect(() => {
+    if (isLanguageLoading) resetChallenge();
+  }, [isLanguageLoading, turnstileEnabled]);
+
   const [email, setEmail] = useState("");
   const [buttonDisabled, setButtonDisabled] = useState(true);
   const [emailError, setEmailError] = useState("");
   const { addAlert } = useAlert();
   const router = useRouter();
-  const { mutate: requestPaswordLink, isPending: isRequestingPasswordLink } =
+  const { mutate: requestPaswordLink, isPending: isRequestingPasswordLink, reset: resetRequest } =
     useRequestPasswordLink();
 
   useEffect(() => {
@@ -61,39 +80,56 @@ const ForgotPassword: React.FC = () => {
     setEmail(value);
   };
 
+  const showNeutralConfirmation = () => {
+    addAlert("Success", PASSWORD_RESET_CONFIRMATION, "success");
+    router.push("/login");
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting.current || isRequestingPasswordLink || buttonDisabled ||
+        (turnstileEnabled && !turnstileToken)) return;
 
     try {
       emailSchema.parse({ email });
-
-      setEmailError("");
-      
-      requestPaswordLink(
-        { email: email.toLowerCase().trim() },
-        {
-          onSuccess: () => {
-            addAlert(
-              "Success",
-              "A password reset link has been sent to your email",
-              "success"
-            );
-            return router.push("/login");
-          },
-          onError: (error: any) => {
-            addAlert(
-              "Error",
-              error?.response?.data?.message ||
-                "An error occurred, please try again",
-              "error"
-            );
-          },
-        }
-      );
     } catch (error) {
       if (error instanceof z.ZodError) {
         addAlert("Error", error.errors[0].message, "error");
       }
+      return;
+    }
+
+    submitting.current = true;
+    setEmailError("");
+    const payload = {
+      email: email.toLowerCase().trim(),
+      ...(turnstileEnabled ? { turnstileToken } : {}),
+    };
+    // A challenge is single-use. Keep the form disabled while it is in flight.
+    if (turnstileEnabled) setTurnstileToken("");
+
+    const handleFailure = (error: unknown) => {
+      submitting.current = false;
+      resetChallenge();
+      resetRequest();
+      if (isLegacyIneligibleRecovery(error)) {
+        submitting.current = true;
+        showNeutralConfirmation();
+        return;
+      }
+      addAlert("Error", passwordResetRequestErrorMessage(error), "error");
+    };
+
+    try {
+      requestPaswordLink(payload, {
+        onSuccess: () => {
+          resetRequest();
+          showNeutralConfirmation();
+        },
+        onError: handleFailure,
+      });
+    } catch (error) {
+      handleFailure(error);
     }
   };
 
@@ -146,11 +182,21 @@ const ForgotPassword: React.FC = () => {
           )}
         </div>
 
+        {turnstileEnabled && (
+          <SignupTurnstile
+            key={challengeVersion}
+            action="password-reset"
+            siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || ""}
+            onToken={setTurnstileToken}
+          />
+        )}
+
         <div className="mt-4 sm:mt-6">
           <InAppButton
             disabledColor="#80BBFF"
             width="100%"
-            disabled={buttonDisabled || isRequestingPasswordLink}
+            type="submit"
+            disabled={buttonDisabled || isRequestingPasswordLink || (turnstileEnabled && !turnstileToken)}
             background={appColors.darkRoyalBlueForBtn}
           >
             {isRequestingPasswordLink ? <CustomSpinner /> : <div>
