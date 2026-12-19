@@ -1,7 +1,7 @@
 /* eslint-disable react-hooks/exhaustive-deps */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { AiOutlineEye, AiOutlineEyeInvisible } from "react-icons/ai";
 import InAppButton from "../InAppButton";
 import NormalInputField from "../NormalInputField";
@@ -15,6 +15,7 @@ import { CustomSpinner } from "../CustomSpinner";
 import { useSearchParams } from "next/navigation";
 import { useResetPassword } from "@/services/generalApi/authentication/mutation";
 import { usePageLanguage } from "@/contexts/LanguageContext";
+import { extractPasswordResetToken, PASSWORD_RESET_FAILED } from "@/lib/passwordRecovery";
 
 const ChangePasswordComponent: React.FC = () => {
     const { getPageText, isPageLoading: isLanguageLoading } =
@@ -25,13 +26,36 @@ const ChangePasswordComponent: React.FC = () => {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [confirmPasswordError, setConfirmPasswordError] = useState("");
   const [buttonDisabled, setButtonDisabled] = useState(true);
-  const [loading, setLoading] = useState(false);
+  const submitting = useRef(false);
   const [hasStartedTypingConfirm, setHasStartedTypingConfirm] = useState(false);
   const { addAlert } = useAlert();
   const router = useRouter();
     const searchParams = useSearchParams();
-    const token = searchParams ? searchParams.get("token") : null;
-  const { mutate: resetPassword, isPending:isResetPasswordPending } = useResetPassword();
+    const resetToken = useRef<string | null>(null);
+  const [tokenStatus, setTokenStatus] = useState<"checking" | "ready" | "missing">("checking");
+  const { mutate: resetPassword, isPending:isResetPasswordPending, reset: resetMutation } = useResetPassword();
+
+  // Capture the emailed credential in component memory and immediately replace
+  // the current URL. Re-running after the scrub (including Strict Mode) must
+  // not overwrite the captured token with null.
+  useLayoutEffect(() => {
+    const extracted = extractPasswordResetToken(window.location.href);
+    if (!extracted) {
+      setTokenStatus(resetToken.current ? "ready" : "missing");
+      return;
+    }
+    try {
+      window.history.replaceState(null, "", extracted.cleanPath);
+      resetToken.current = extracted.token;
+      setTokenStatus(extracted.token ? "ready" : "missing");
+    } catch {
+      resetToken.current = null;
+      setTokenStatus("missing");
+      // If the history API cannot scrub the credential, discard it instead
+      // of leaving a usable token visible. The user can request a new link.
+      window.location.replace(extracted.cleanPath);
+    }
+  }, [searchParams]);
 
   const [passwordValidations, setPasswordValidations] = useState({
     isLengthValid: false,
@@ -88,42 +112,42 @@ const ChangePasswordComponent: React.FC = () => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true)
+    if (submitting.current || isResetPasswordPending || buttonDisabled ||
+        tokenStatus !== "ready" || !resetToken.current) return;
 
     if (newPassword !== confirmPassword) {
       setConfirmPasswordError(getPageText("password_mismatch"));
-      setLoading(false)
       return;
     }
 
-    if (!Object.values(passwordValidations).every(Boolean)) {
-      setLoading(false)
-      return;
+    if (!Object.values(passwordValidations).every(Boolean)) return;
+
+    submitting.current = true;
+    const handleFailure = () => {
+      submitting.current = false;
+      resetMutation();
+      addAlert("Error", PASSWORD_RESET_FAILED, "error");
+    };
+
+    try {
+      resetPassword(
+        { newPassword: newPassword.trim(), token: resetToken.current, confirmNewPassword: confirmPassword.trim() },
+        {
+          onSuccess: () => {
+            resetToken.current = null;
+            setTokenStatus("missing");
+            setNewPassword("");
+            setConfirmPassword("");
+            resetMutation();
+            addAlert("Success", getPageText("success_change"), "success");
+            router.push("/success-page");
+          },
+          onError: handleFailure,
+        }
+      );
+    } catch {
+      handleFailure();
     }
-
-    setLoading(false)
-
-    resetPassword(
-      { newPassword:newPassword.trim(), token: token || "", confirmNewPassword: confirmPassword.trim() },
-      {
-        onSuccess: () => {
-            addAlert(
-            "Success",
-            getPageText("success_change"),
-            "success"
-          );
-        return router.push('/success-page')
-        },
-        onError: (error: any) => {
-          addAlert(
-            "Error",
-            error?.response?.data?.message || "An error occurred, please try again",
-            "error"
-          );
-        },
-      }
-    );
-    // console.log("Password changed successfully");
   };
 
   const renderValidationIcon = (isValid: boolean) => {
@@ -155,6 +179,14 @@ return (
       </div>
     </div>
 
+    {tokenStatus === "missing" && (
+      <p role="alert" className="text-sm text-[#D7263D]">
+        This password reset link is missing or invalid.{" "}
+        <button type="button" className="underline" onClick={() => router.push("/forgot-password")}>
+          Request a new link.
+        </button>
+      </p>
+    )}
     <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
       <div>
         <label
@@ -243,7 +275,8 @@ return (
           background={appColors.darkRoyalBlueForBtn}
           width="100%"
           disabledColor="#80BBFF"
-          disabled={buttonDisabled || isResetPasswordPending || loading}
+          type="submit"
+          disabled={buttonDisabled || isResetPasswordPending || tokenStatus !== "ready"}
         >
           { isResetPasswordPending ? <CustomSpinner /> : <div>
             {/* Save Password */}
