@@ -4,6 +4,9 @@ import Navbar from "@/components/general/Navbar";
 import Head from "next/head";
 import { Suspense } from 'react';
 
+// Never serve a cached password-recovery document.
+export const dynamic = "force-dynamic";
+
 const ChangePassword = () => {
   return (
     <div>
