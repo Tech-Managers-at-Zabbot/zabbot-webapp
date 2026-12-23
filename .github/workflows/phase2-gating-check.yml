@@ -9,6 +9,8 @@ on:
       - "lib/**"
       - "services/**"
       - "tsconfig.json"
+      - "next.config.ts"
+      - "tests/sec09g-password-recovery.test.cjs"
       - "package*.json"
       - ".github/workflows/phase2-gating-check.yml"
 
@@ -30,3 +32,5 @@ jobs:
         run: npx tsc --noEmit
       - name: Phase 2 frontend access and flag compatibility tests (no API requests)
         run: node --test tests/phase2-frontend-compatibility.test.cjs tests/para-phase2-feedback.test.cjs
+      - name: SEC-09G-C password recovery regression tests (no API requests)
+        run: node --test tests/sec09g-password-recovery.test.cjs
