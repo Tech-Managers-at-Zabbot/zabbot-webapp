@@ -1,7 +1,7 @@
 import { getUserTimezone } from "@/utilities/utilities";
 import axiosInstance from "../../axiosInstance";
 import axios from "axios";
-import { PasswordRecoveryError } from "@/lib/passwordRecovery";
+import { PASSWORD_RESET_REUSE, PasswordRecoveryError } from "@/lib/passwordRecovery";
 
 export const registerUser = async (formData: {
   firstName: string;
@@ -76,7 +76,13 @@ async function postPasswordRecovery(path: string, payload: object): Promise<void
     await passwordRecoveryApi.post(path, payload);
     // Do not retain or expose the downstream body, even on legacy backends.
   } catch (error: unknown) {
-    throw new PasswordRecoveryError(axios.isAxiosError(error) ? error.response?.status : undefined);
+    const response = axios.isAxiosError(error) ? error.response : undefined;
+    // Only the reset-completion endpoint may return this exact fixed error.
+    // Never propagate the body or the original request/error object.
+    const reason = path === "/users/auth/reset-password" &&
+      response?.status === 409 && response.data?.message === PASSWORD_RESET_REUSE
+      ? "current-password-reuse" : undefined;
+    throw new PasswordRecoveryError(response?.status, reason);
   }
 }
 

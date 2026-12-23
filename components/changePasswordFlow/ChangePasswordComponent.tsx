@@ -15,7 +15,7 @@ import { CustomSpinner } from "../CustomSpinner";
 import { useSearchParams } from "next/navigation";
 import { useResetPassword } from "@/services/generalApi/authentication/mutation";
 import { usePageLanguage } from "@/contexts/LanguageContext";
-import { extractPasswordResetToken, PASSWORD_RESET_FAILED } from "@/lib/passwordRecovery";
+import { extractPasswordResetToken, isCurrentPasswordReuse, PASSWORD_RESET_FAILED, PASSWORD_RESET_REUSE } from "@/lib/passwordRecovery";
 
 const ChangePasswordComponent: React.FC = () => {
     const { getPageText, isPageLoading: isLanguageLoading } =
@@ -25,6 +25,7 @@ const ChangePasswordComponent: React.FC = () => {
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [confirmPasswordError, setConfirmPasswordError] = useState("");
+  const [reuseError, setReuseError] = useState(false);
   const [buttonDisabled, setButtonDisabled] = useState(true);
   const submitting = useRef(false);
   const [hasStartedTypingConfirm, setHasStartedTypingConfirm] = useState(false);
@@ -92,6 +93,7 @@ const ChangePasswordComponent: React.FC = () => {
   const handleNewPasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
     setNewPassword(value);
+    setReuseError(false);
 
     setPasswordValidations({
       isLengthValid: value.length >= 8,
@@ -103,6 +105,7 @@ const ChangePasswordComponent: React.FC = () => {
   ) => {
     const value = e.target.value;
     setConfirmPassword(value);
+    setReuseError(false);
 
     // Mark that user has started typing in confirm password field
     if (!hasStartedTypingConfirm) {
@@ -123,9 +126,14 @@ const ChangePasswordComponent: React.FC = () => {
     if (!Object.values(passwordValidations).every(Boolean)) return;
 
     submitting.current = true;
-    const handleFailure = () => {
+    setReuseError(false);
+    const handleFailure = (error: unknown) => {
       submitting.current = false;
       resetMutation();
+      if (isCurrentPasswordReuse(error)) {
+        setReuseError(true);
+        return;
+      }
       addAlert("Error", PASSWORD_RESET_FAILED, "error");
     };
 
@@ -145,8 +153,8 @@ const ChangePasswordComponent: React.FC = () => {
           onError: handleFailure,
         }
       );
-    } catch {
-      handleFailure();
+    } catch (error) {
+      handleFailure(error);
     }
   };
 
@@ -270,6 +278,11 @@ return (
         )}
       </div>
 
+      {reuseError && (
+        <p role="alert" className="text-[#D7263D] text-xs sm:text-sm">
+          {PASSWORD_RESET_REUSE}
+        </p>
+      )}
       <div className="mt-4 sm:mt-6">
         <InAppButton
           background={appColors.darkRoyalBlueForBtn}
