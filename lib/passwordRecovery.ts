@@ -6,13 +6,21 @@ export const PASSWORD_RESET_REQUEST_FAILED =
 export const PASSWORD_RESET_FAILED =
   "Unable to reset your password. Please try again or request a new reset link.";
 
-// Only a numeric status is retained: never pass an Axios error (including its
-// request configuration, passwords or challenge credential) to the UI/cache.
+export const PASSWORD_RESET_REUSE =
+  "Your new password must be different from your current password.";
+
+// Retain only a numeric status and a fixed, allowlisted reason. Never pass an
+// Axios error, raw response body, passwords or challenge credential to UI/cache.
 export class PasswordRecoveryError extends Error {
-  constructor(public readonly status?: number) {
+  constructor(public readonly status?: number, public readonly reason?: "current-password-reuse") {
     super(PASSWORD_RESET_REQUEST_FAILED);
     this.name = "PasswordRecoveryError";
   }
+}
+
+export function isCurrentPasswordReuse(error: unknown): boolean {
+  return error instanceof PasswordRecoveryError && error.status === 409 &&
+    error.reason === "current-password-reuse";
 }
 
 export function passwordResetRequestErrorMessage(error: unknown): string {
