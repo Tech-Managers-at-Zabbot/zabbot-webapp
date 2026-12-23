@@ -37,6 +37,7 @@ const defaultExport = value => ({ __esModule: true, default: value });
 // renders and preserve hook state/refs, rather than testing just source strings.
 function hooks() {
   const slots = [];
+  const cleanups = new Map();
   let index = 0, changed = false, effects = [];
   const react = {
     useState(initial) {
@@ -57,7 +58,12 @@ function hooks() {
       const prev = slots[i];
       if (!prev || !deps || deps.some((v, j) => !Object.is(v, prev[j]))) {
         slots[i] = deps;
-        effects.push(fn);
+        effects.push(() => {
+          cleanups.get(i)?.();
+          const cleanup = fn();
+          if (typeof cleanup === "function") cleanups.set(i, cleanup);
+          else cleanups.delete(i);
+        });
       }
     },
     useLayoutEffect(fn, deps) { return react.useEffect(fn, deps); },
@@ -70,11 +76,16 @@ function hooks() {
       for (let limit = 0; limit < 20; limit++) {
         index = 0; changed = false; effects = [];
         const result = Component();
+        // Simulate React attaching DOM refs before useEffect.
+        for (const node of findAll(result, node => node.props?.ref)) {
+          node.props.ref.current ??= {};
+        }
         effects.forEach(fn => fn());
         if (!changed) return result;
       }
       throw new Error("Hook renderer did not settle");
     },
+    unmount() { cleanups.forEach(fn => fn()); cleanups.clear(); },
   };
 }
 
@@ -327,6 +338,25 @@ test("C05: real public recovery API sends credential only in POST body and never
     return true;
   });
   assert.equal(recovery.passwordResetRequestErrorMessage(new recovery.PasswordRecoveryError(429)), "Too many requests. Please wait and try again.");
+  fake.response = { status: 409, data: { message: recovery.PASSWORD_RESET_REUSE, privateField: "private-token" } };
+  const payload = { token: "test.jwt", newPassword: "password1", confirmNewPassword: "password1" };
+  await assert.rejects(api.resetPassword(payload), error => {
+    assert.equal(recovery.isCurrentPasswordReuse(error), true);
+    assert.equal(error.response, undefined);
+    assert.equal(error.config, undefined);
+    assert.ok(!JSON.stringify(error).includes("private"));
+    return true;
+  });
+  await assert.rejects(api.requestPasswordResetLink({ email: "test@example.invalid" }), error => {
+    assert.equal(recovery.isCurrentPasswordReuse(error), false);
+    return true;
+  });
+  fake.response.data.message = "unrecognized conflict with private content";
+  await assert.rejects(api.resetPassword(payload), error => {
+    assert.equal(recovery.isCurrentPasswordReuse(error), false);
+    assert.ok(!JSON.stringify(error).includes("private"));
+    return true;
+  });
 });
 
 test("C05: recovery mutation cache cannot retain completed requests after reset/unmount or retry automatically", () => {
@@ -352,5 +382,108 @@ test("C07: only recovery routes have no-referrer/no-store headers and dynamic re
   ]);
   for (const file of ["app/forgot-password/page.tsx", "app/change-password/page.tsx"]) {
     assert.match(source(file), /export const dynamic = "force-dynamic"/);
+  }
+});
+
+test("E2: current-password reuse displays the fixed inline error and lets the user retry the same valid link", () => {
+  const form = mount(Change, { href: "https://staging.example.invalid/change-password?token=unit.jwt" });
+  try {
+    form.input("newPassword", "CurrentPassword123"); form.input("confirmPassword", "CurrentPassword123");
+    form.submit();
+    form.requests[0].handlers.onError(new recovery.PasswordRecoveryError(409, "current-password-reuse"));
+    form.refresh();
+    assert.ok(form.nodes("p").some(node => node.props.role === "alert" && node.props.children === recovery.PASSWORD_RESET_REUSE));
+    assert.deepEqual(form.alerts, []);
+    assert.deepEqual(form.navigations, []);
+    form.input("newPassword", "DifferentPassword123");
+    form.input("confirmPassword", "DifferentPassword123");
+    assert.ok(!form.nodes("p").some(node => node.props.children === recovery.PASSWORD_RESET_REUSE));
+    form.submit();
+    assert.deepEqual(form.requests[1].payload, { token: "unit.jwt", newPassword: "DifferentPassword123", confirmNewPassword: "DifferentPassword123" });
+    form.requests[1].handlers.onSuccess();
+    form.refresh();
+    assert.deepEqual(form.navigations, ["/success-page"]);
+  } finally { form.cleanup(); }
+});
+
+test("E2: real widget uses compact recovery dimensions on phones, normal desktop dimensions, and fresh challenge on resize", () => {
+  for (const width of [320, 375, 390, 414, 639, 640, 1024]) {
+    const render = hooks();
+    const calls = [], removed = [], tokens = [];
+    let listener;
+    const media = {
+      matches: width <= 639,
+      addEventListener(type, fn) { assert.equal(type, "change"); listener = fn; },
+      removeEventListener(type, fn) { assert.equal(type, "change"); assert.equal(fn, listener); listener = undefined; },
+    };
+    const previousWindow = global.window;
+    global.window = {
+      matchMedia: query => { assert.equal(query, "(max-width: 639px)"); return media; },
+      turnstile: {
+        render: (element, options) => { assert.ok(element); calls.push(options); return String(calls.length); },
+        remove: id => removed.push(id),
+      },
+    };
+    try {
+      const Widget = loadTS("components/authPage/SignupTurnstile.tsx", {
+        react: render.react, "react/jsx-runtime": render.jsxRuntime,
+        "next/script": defaultExport("script"),
+      }).default;
+      const onToken = token => tokens.push(token);
+      const component = () => Widget({ siteKey: "fake-key", action: "password-reset", onToken });
+      let tree = render.render(component);
+      findAll(tree, node => node.type === "script")[0].props.onReady();
+      tree = render.render(component);
+      const expected = width <= 639 ? "compact" : "normal";
+      assert.equal(calls.length, 1);
+      assert.equal(calls[0].size, expected);
+      assert.equal(calls[0].action, "password-reset");
+      const dimensions = findAll(tree, node => node.props?.ref)[0].props.style;
+      assert.deepEqual(dimensions, { width: expected === "compact" ? 150 : 300, minHeight: expected === "compact" ? 140 : 65, flexShrink: 0 });
+      calls[0].callback("first-token");
+      assert.deepEqual(tokens, ["first-token"]);
+      media.matches = !media.matches;
+      listener();
+      render.render(component);
+      assert.deepEqual(tokens, ["first-token", ""]);
+      assert.deepEqual(removed, ["1"]);
+      assert.equal(calls[1].size, expected === "compact" ? "normal" : "compact");
+      calls[0].callback("stale-token");
+      assert.deepEqual(tokens, ["first-token", ""]);
+      calls[1].callback("fresh-token");
+      calls[1]["expired-callback"]();
+      assert.deepEqual(tokens, ["first-token", "", "fresh-token", ""]);
+    } finally {
+      render.unmount();
+      assert.equal(listener, undefined);
+      global.window = previousWindow;
+    }
+  }
+});
+
+test("E2: Login and Signup still render their unchanged flexible widget without media listeners", () => {
+  for (const action of ["login", "signup"]) {
+    const render = hooks();
+    const calls = [], tokens = [];
+    const previousWindow = global.window;
+    global.window = { matchMedia() { throw new Error("must not alter login/signup layout"); },
+      turnstile: { render: (_, options) => { calls.push(options); return "id"; }, remove() {} } };
+    try {
+      const Widget = loadTS("components/authPage/SignupTurnstile.tsx", {
+        react: render.react, "react/jsx-runtime": render.jsxRuntime, "next/script": defaultExport("script"),
+      }).default;
+      const onToken = token => tokens.push(token);
+      const component = () => Widget({ siteKey: "test", action, onToken });
+      let tree = render.render(component);
+      findAll(tree, node => node.type === "script")[0].props.onReady();
+      tree = render.render(component);
+      assert.equal(calls.length, 1);
+      assert.equal(calls[0].action, action);
+      assert.equal(calls[0].size, "flexible");
+      assert.equal(findAll(tree, node => node.props?.ref)[0].props.style, undefined);
+      calls[0].callback("verified");
+      calls[0]["expired-callback"]();
+      assert.deepEqual(tokens, ["verified", ""]);
+    } finally { render.unmount(); global.window = previousWindow; }
   }
 });
