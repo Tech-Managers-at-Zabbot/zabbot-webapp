@@ -188,21 +188,21 @@ const UserDashboardNavbar = ({ showLogo = false }) => {
     },
     {
       name: "Profile",
-      route: "#",
+      route: "/user-settings?tab=profile",
       iconPath: "/userDashboard/profile.svg",
-      isActiveIconPath: "#",
+      isActiveIconPath: "/userDashboard/profile.svg",
       action: () => "",
       useAction: false,
-      disabled: true,
+      disabled: false,
     },
     {
       name: "Notifications",
-      route: "#",
+      route: "/user-settings?tab=notifications",
       iconPath: "/userDashboard/notifications.svg",
-      isActiveIconPath: "#",
+      isActiveIconPath: "/userDashboard/notifications.svg",
       action: () => "",
       useAction: false,
-      disabled: true,
+      disabled: false,
     },
     ...(userDetails?.role === "admin"
       ? [
@@ -260,7 +260,13 @@ const UserDashboardNavbar = ({ showLogo = false }) => {
     const [path, query] = route.split("?");
     const routeTab = new URLSearchParams(query).get("tab");
 
-    if (pathname === path && routeTab === currentTab) return;
+    if (pathname === path && routeTab === currentTab) {
+      // Re-selecting either newly enabled mobile settings tab closes the drawer.
+      if (path === "/user-settings" && (routeTab === "profile" || routeTab === "notifications")) {
+        setIsMobileMenuOpen(false);
+      }
+      return;
+    }
 
     // Settings tabs share one pathname. Do not start a global loader that
     // only resets on pathname changes when switching ?tab= values.
@@ -431,6 +437,7 @@ const UserDashboardNavbar = ({ showLogo = false }) => {
                 {userMobileDashboardDetails.map((item, index) => (
                   <button
                     key={index}
+                    disabled={item.disabled}
                     onClick={() =>
                       item.useAction
                         ? item.action()
