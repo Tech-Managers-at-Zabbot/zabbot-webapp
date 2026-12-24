@@ -68,6 +68,7 @@ const ProgressSection = () => {
                         return (
                           <>
                             <LessonProgressCard
+                              importantImage={index === 0}
                               data={{
                                 ...lessonData,
                                 // Progress belongs to this authenticated learner, not a shared lesson record.

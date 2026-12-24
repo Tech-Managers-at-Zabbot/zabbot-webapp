@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import MainDropdown from "../MainDropdown";
+import PremiumMenuIcon from "./PremiumMenuIcon";
 import LanguageToggle from "../languageToggle/LanguageToggle";
 import { Modal } from "../general/Modal";
 import InAppButton from "../InAppButton";
@@ -443,12 +444,7 @@ const AdminNavBar = ({ showLogo = false }) => {
                       }}
                       className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-gray-100 hover:text-[#162B6E] transition-colors text-[#FFFFFF]"
                     >
-                      <Image
-                        src={option.icon}
-                        height={24}
-                        width={24}
-                        alt="Icon image"
-                      />
+                      <PremiumMenuIcon src={option.icon} size={24} />
                       <span className="font-medium">{option.name}</span>
                     </button>
                   ))}
