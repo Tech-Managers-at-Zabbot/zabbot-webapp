@@ -217,7 +217,7 @@ const Dashboard = () => {
                 </div>
 
                 {/* Settings → visible on mobile here, hidden on desktop */}
-                <div className="flex lg:hidden">
+                <div className="relative z-30 flex lg:hidden">
                   <SettingsBreadcrumb isDark={theme === "dark"} />
                 </div>
               </div>

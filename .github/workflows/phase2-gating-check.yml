@@ -11,6 +11,12 @@ on:
       - "tsconfig.json"
       - "next.config.ts"
       - "tests/sec09g-password-recovery.test.cjs"
+      - "tests/perf01b-dashboard-images.test.cjs"
+      - "tests/nav01-mobile-settings.test.cjs"
+      - "tests/nav02-settings-flyout.test.cjs"
+      - "public/userDashboard/isHome*.svg"
+      - "public/userDashboard/isSteps*.svg"
+      - "public/userDashboard/premium-*.svg"
       - "package*.json"
       - ".github/workflows/phase2-gating-check.yml"
 
@@ -34,3 +40,9 @@ jobs:
         run: node --test tests/phase2-frontend-compatibility.test.cjs tests/para-phase2-feedback.test.cjs
       - name: SEC-09G-C password recovery regression tests (no API requests)
         run: node --test tests/sec09g-password-recovery.test.cjs
+      - name: PERF-01B dashboard image regression tests (no API requests)
+        run: node --test tests/perf01b-dashboard-images.test.cjs
+      - name: NAV-01 mobile settings navigation regression tests (no API requests)
+        run: node --test tests/nav01-mobile-settings.test.cjs
+      - name: NAV-02 dashboard settings flyout stacking regression tests (no API requests)
+        run: node --test tests/nav02-settings-flyout.test.cjs

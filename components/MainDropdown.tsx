@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { appColors } from "@/constants/colors";
 import { FaAngleDown } from "react-icons/fa6";
 import { FaAngleUp } from "react-icons/fa";
-import Image from "next/image";
+import PremiumMenuIcon from "./dashboard/PremiumMenuIcon";
 import { useRouter } from "next/navigation";
 
 interface optionsData {
@@ -144,12 +144,7 @@ const MainDropdown: React.FC<MainDropdownProps> = ({
                 {option.icon && (
                   <span className="">
                     {
-                      <Image
-                        src={option.icon}
-                        height={45}
-                        width={45}
-                        alt="Icon image"
-                      />
+                      <PremiumMenuIcon src={option.icon} size={45} />
                     }
                   </span>
                 )}

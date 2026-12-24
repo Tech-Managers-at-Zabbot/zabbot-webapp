@@ -18,7 +18,7 @@ const UserLessons = () => {
             {lessonProgressData.map(
               (lessonProgressData: Record<string, any>, index: number) => (
                 <div key={index} className="flex-shrink-0">
-                  <LessonProgressCard data={lessonProgressData} />
+                  <LessonProgressCard data={lessonProgressData} importantImage={index === 0} />
                 </div>
               )
             )}
