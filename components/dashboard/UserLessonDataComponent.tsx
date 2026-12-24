@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import React, { useRef, useState, useEffect } from "react";
-import Image from "next/image";
+import DashboardThumbnail, { DASHBOARD_THUMBNAIL_SIZES } from "./DashboardThumbnail";
 import { LinearProgress } from "@mui/material";
 import { TfiArrowCircleLeft } from "react-icons/tfi";
 import { TfiArrowCircleRight } from "react-icons/tfi";
@@ -18,12 +18,14 @@ export const LessonProgressCard = ({
   lessonId,
   imagePath = "/lessons/yoruba.avif",
   isClickable = true,
+  importantImage = false,
 }: {
   data: Record<string, any>;
   courseId?: string;
   lessonId?: string;
   imagePath?: string;
   isClickable?: boolean;
+  importantImage?: boolean;
 }) => {
   const router = useRouter();
 
@@ -45,11 +47,13 @@ export const LessonProgressCard = ({
     >
       <section className="w-1/2 flex-shrink-0">
         <div className="relative w-[170px] sm:w-[194px] h-full">
-          <Image
+          <DashboardThumbnail
             src={imagePath}
-            alt="An image of a boy prostrating before an elderly woman in greeting"
-            fill
-            priority
+            fallbackSrc="/userDashboard/yoruba/coming-soon.svg"
+            alt={data?.title || "Step thumbnail"}
+            sizes={DASHBOARD_THUMBNAIL_SIZES.progress}
+            important={importantImage}
+            carousel
             className="object-cover rounded-l-sm"
           />
         </div>
@@ -148,11 +152,11 @@ export const CoursesCard = ({
     >
       <section className="w-full rounded-lg p-2">
         <div className="relative rounded-lg w-full p-2 h-[200px]">
-          <Image
-            src={data?.thumbnailImage || "/lessons/yoruba.avif"}
-            alt="Course Banner Image"
-            fill
-            priority
+          <DashboardThumbnail
+            src={data?.thumbnailImage}
+            fallbackSrc="/lessons/yoruba.avif"
+            alt={data?.title || "Journey thumbnail"}
+            sizes={DASHBOARD_THUMBNAIL_SIZES.grid}
             className="object-cover rounded-lg object-top rounded-t-sm"
           />
         </div>
@@ -230,9 +234,11 @@ export const CoursesCard = ({
 export const LessonsCard = ({
   data,
   isClickable = true,
+  importantImage = false,
 }: {
   data: any;
   isClickable?: boolean;
+  importantImage?: boolean;
 }) => {
   const router = useRouter();
   const { setLoading } = useLoading();
@@ -254,11 +260,13 @@ export const LessonsCard = ({
     >
       <section className="w-full p-1">
         <div className="relative w-full h-[150px]">
-          <Image
-            src={data?.thumbnailImage || "/lessons/yoruba.avif"}
-            alt="An image of a boy prostrating before an elderly woman in greeting"
-            fill
-            priority
+          <DashboardThumbnail
+            src={data?.thumbnailImage}
+            fallbackSrc="/lessons/yoruba.avif"
+            alt={data?.title || "Journey thumbnail"}
+            sizes={DASHBOARD_THUMBNAIL_SIZES.journeyCarousel}
+            important={importantImage}
+            carousel
             className="object-cover object-top rounded-lg"
           />
         </div>
@@ -314,11 +322,11 @@ export const LessonsCard2 = ({
     >
       <section className="w-full p-1">
         <div className="relative w-full h-[170px]">
-          <Image
-            src={data?.lessonImg ?? "/userDashboard/yoruba/coming-soon.svg"}
-            alt="An image of a boy prostrating before an elderly woman in greeting"
-            fill
-            priority
+          <DashboardThumbnail
+            src={data?.lessonImg}
+            fallbackSrc="/userDashboard/yoruba/coming-soon.svg"
+            alt={data?.title || "Step thumbnail"}
+            sizes={DASHBOARD_THUMBNAIL_SIZES.journeySteps}
             className="object-cover rounded-[14px] object-top"
           />
         </div>
@@ -384,13 +392,11 @@ export const StepsCard = ({
     >
       <section className="w-full p-2">
         <div className="relative rounded-lg w-full p-2 h-[200px]">
-          <Image
-            src={
-              data?.lessonImg ?? "/userDashboard/yoruba/coming-soon.svg"
-            }
-            alt="Course Banner Image"
-            fill
-            priority
+          <DashboardThumbnail
+            src={data?.lessonImg}
+            fallbackSrc="/userDashboard/yoruba/coming-soon.svg"
+            alt={data?.title || "Step thumbnail"}
+            sizes={DASHBOARD_THUMBNAIL_SIZES.grid}
             className="object-cover object-top rounded-t-sm"
           />
         </div>
