@@ -77,6 +77,7 @@ const PopularCourses = () => {
                         return (
                           <>
                             <LessonsCard
+                              importantImage={index === 0}
                               data={lessonProgressData}
                               isClickable={gatingEnabled ? tileState === "accessible" : lessonProgressData?.isActive === true}
                             />
