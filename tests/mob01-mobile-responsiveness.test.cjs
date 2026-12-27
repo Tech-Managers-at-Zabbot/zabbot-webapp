@@ -70,7 +70,13 @@ test("MOB-008/009/016: cards fit their own scroll rail and preserve lesson title
   assert.match(cards, /\[container-type:inline-size\]/);
   assert.doesNotMatch(cards, /data\?\.title\.slice\(0,/);
   for (const file of ["AllCourses", "AllSteps"]) {
-    assert.match(read("components/dashboard/Lessons/" + file + ".tsx"), /min-w-0 sm:min-w-\[280px\]/);
+    const grid = read("components/dashboard/Lessons/" + file + ".tsx");
+    assert.match(grid, /grid w-full min-w-0 justify-center items-start/);
+    assert.ok(grid.includes('gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 320px))"'));
+    assert.match(grid, /className="relative w-full min-w-0"/);
+    assert.doesNotMatch(grid, /maxWidth:\s*"calc\(20%/);
+    assert.match(grid, /resolveTileAccess\(/);
+    assert.match(grid, /<SubscriptionTileOverlay state=\{tileState\}/);
   }
 });
 
@@ -94,4 +100,35 @@ test("MOB-013/014/015: flashcards grow, alerts stay inside mobile viewport, emai
   assert.match(css, /@media \(max-width: 639px\) \{\s*\.custom-alerts \{/);
   assert.match(css, /left: 12px !important;\s*right: 12px !important;/);
   assert.match(read("components/userProfile/profile/UserProfileDetailsCard.tsx"), /max-w-full \[overflow-wrap:anywhere\]/);
+});
+
+test("MOB-01C card tracks cannot collapse into percentage-width slivers", () => {
+  // Model the explicit auto-fit tracks with a 320px maximum, and test
+  // available container widths (not whole viewport widths).
+  for (const width of [200, 240, 280, 320, 360, 390, 430, 560, 640, 768, 1024, 1280, 1440, 1920]) {
+    for (const gap of [16, 24]) {
+      const count = Math.max(1, Math.floor((width + gap) / (320 + gap)));
+      const track = Math.min(320, (width - gap * (count - 1)) / count);
+      assert.ok(track >= Math.min(width, 280), `${width}px: ${track}px`);
+      assert.ok(track * count + gap * (count - 1) <= width);
+      if (width < 640) assert.equal(count, 1);
+    }
+  }
+});
+
+test("MOB-01C progress uses actual ordered content pages, not vocabulary metadata", () => {
+  const content = read("components/lessons/LessonContent.tsx");
+  assert.match(content, /currentStep === "content" && \(\s*<LessonProgress[\s\S]*?totalSteps=\{contents.length\}[\s\S]*?currentStep=\{currentContentIndex \+ 1\}/);
+  assert.doesNotMatch(content, /totalSteps=\{lesson\?\.totalContents\}/);
+  // Three vocabulary pages + grammar and proverb. Execute the same JSX
+  // expressions from the production component against the mixed lesson.
+  const totalExpression = content.match(/totalSteps=\{([^}]+)\}/)[1];
+  const currentExpression = content.match(/currentStep=\{(currentContentIndex \+ 1)\}/)[1];
+  const contents = [{type:"word"}, {type:"word"}, {type:"word"}, {type:"grammar"}, {type:"proverb"}];
+  const lesson = {totalContents: 3};
+  const labels = contents.map((_, currentContentIndex) => {
+    const scope = {contents, lesson, currentContentIndex};
+    return vm.runInNewContext(currentExpression, scope) + "/" + vm.runInNewContext(totalExpression, scope);
+  });
+  assert.deepEqual(labels, ["1/5", "2/5", "3/5", "4/5", "5/5"]);
 });

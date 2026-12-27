@@ -261,7 +261,7 @@ const LessonContent = () => {
           <LessonProgress
             lessonNumber={lesson?.orderNumber}
             lessonTitle={lesson?.title}
-            totalSteps={lesson?.totalContents}
+            totalSteps={contents.length}
             currentStep={currentContentIndex + 1}
           />
         )}
