@@ -230,7 +230,9 @@ test("Release B #3: learner labels use Journey > Step > Bite", () => {
   const ready = fs.readFileSync(path.join(root, "components/lessons/LessonOneReady.tsx"), "utf8");
   assert.equal(english.immersion_tagline, "Immerse yourself in Yorùbá, one Step at a time");
   assert.equal(english.journey_grows, "Your Journey grows with every Step you finish.");
-  assert.match(cards, /data\?\.totalContents === 1 \? "Bite" : "Bites"/);
+  assert.match(cards, /data\?\.totalContents === 1 \? copy\.bite : copy\.bites/);
+  const copy = fs.readFileSync(path.join(root, "lib/dashboard/tileCopy.ts"), "utf8");
+  assert.match(copy, /bite: "Bite",\s*bites: "Bites"/);
   assert.doesNotMatch(cards, /data\?\.totalContents === 1 \? "spark" : "sparks"/);
   assert.match(steps, /subtitle="No Steps yet"/);
   assert.match(journeys, /subtitle="No Journeys yet"/);
