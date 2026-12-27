@@ -51,7 +51,7 @@ const ContentRenderer: React.FC<ContentRendererProps> = ({
 
   return (
     <div
-      className="items-center z-10 flex flex-col justify-center w-full h-full mx-auto px-4 relative"
+      className="items-center z-10 flex flex-col justify-center w-full min-w-0 h-full mx-auto px-4 relative lg:pb-24"
       style={{ fontFamily: "Lexend" }}
     >
       {content?.contentType === "proverb" && (
@@ -87,7 +87,7 @@ const ContentRenderer: React.FC<ContentRendererProps> = ({
       {/* <div className="border-t-1 h-[0.5px] mt-6 border-[#FCD2C2] w-full"></div> */}
 
       {/* Navigation Buttons */}
-      <div className="px-[2%] sm:px-[5%] absolute bottom-5 -translate-y-1/2 z-30 gap-2 md:gap-0 flex w-full justify-between items-center pointer-events-none">
+      <div className="px-[2%] sm:px-[5%] mt-5 mb-6 lg:mt-0 lg:mb-0 lg:absolute lg:bottom-5 lg:-translate-y-1/2 z-30 gap-2 md:gap-0 flex w-full justify-between items-center pointer-events-none">
         <div className="pointer-events-auto">
           <InAppButton
             onClick={onPrevious}

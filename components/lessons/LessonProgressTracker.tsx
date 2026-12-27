@@ -64,20 +64,20 @@ const LessonProgress: React.FC<LessonProgressProps> = ({
           <h2 className="text-red-800 text-sm font-semibold tracking-wider uppercase mb-2">
             STEP {lessonNumber}
           </h2>
-          <h1 className="text-red-900 text-4xl md:text-5xl font-bold">
+          <h1 className="text-red-900 text-3xl sm:text-4xl md:text-5xl font-bold [overflow-wrap:anywhere]">
             {lessonTitle}
           </h1>
         </div>
 
-        <div className="flex items-center justify-center gap-4">
+        <div className="flex w-full items-center justify-center gap-1 sm:gap-2 lg:gap-4">
           {visibleSteps.map((step, index) => {
             if (step === "dots") {
               return (
                 <div key={`dots-${index}`} className="flex items-center">
-                  <div className="flex gap-1">
-                    <div className="w-1.5 h-1.5 rounded-full bg-orange-400"></div>
-                    <div className="w-1.5 h-1.5 rounded-full bg-orange-400"></div>
-                    <div className="w-1.5 h-1.5 rounded-full bg-orange-400"></div>
+                  <div className="flex gap-0.5 lg:gap-1">
+                    <div className="w-1 h-1 lg:w-1.5 lg:h-1.5 rounded-full bg-orange-400"></div>
+                    <div className="w-1 h-1 lg:w-1.5 lg:h-1.5 rounded-full bg-orange-400"></div>
+                    <div className="w-1 h-1 lg:w-1.5 lg:h-1.5 rounded-full bg-orange-400"></div>
                   </div>
                 </div>
               );
@@ -92,7 +92,7 @@ const LessonProgress: React.FC<LessonProgressProps> = ({
                   typeof step === "number" &&
                   typeof visibleSteps[index - 1] === "number" && (
                     <div
-                      className={`h-1 w-12 md:w-20 ${
+                      className={`h-1 w-3 shrink min-w-0 sm:w-6 lg:w-20 ${
                         status === "upcoming"
                           ? "bg-orange-200"
                           : "bg-orange-400"
@@ -100,15 +100,15 @@ const LessonProgress: React.FC<LessonProgressProps> = ({
                     />
                   )}
 
-                <div className="relative flex items-center justify-center">
+                <div className="relative flex shrink-0 items-center justify-center">
                   {status === "current" && (
                     <div className="absolute inset-0 flex items-center justify-center">
-                      <div className="w-24 h-24 rounded-full bg-orange-400 opacity-40"></div>
+                      <div className="w-10 h-10 sm:w-14 sm:h-14 lg:w-24 lg:h-24 rounded-full bg-orange-400 opacity-40"></div>
                     </div>
                   )}
 
                   <div
-                    className={`relative z-10 w-16 h-16 rounded-full flex items-center justify-center font-bold text-xl transition-all ${
+                    className={`relative z-10 w-8 h-8 sm:w-10 sm:h-10 lg:w-16 lg:h-16 rounded-full flex items-center justify-center font-bold text-sm sm:text-base lg:text-xl transition-all ${
                       status === "completed"
                         ? "bg-orange-500 text-white"
                         : status === "current"
@@ -118,7 +118,7 @@ const LessonProgress: React.FC<LessonProgressProps> = ({
                   >
                     {status === "completed" ? (
                       <svg
-                        className="w-8 h-8"
+                        className="w-5 h-5 lg:w-8 lg:h-8"
                         fill="none"
                         stroke="currentColor"
                         viewBox="0 0 24 24"
@@ -139,10 +139,7 @@ const LessonProgress: React.FC<LessonProgressProps> = ({
             );
           })}
         </div>
-{/* 
-        <div className="text-center mt-6 text-gray-600 text-sm">
-          Step {currentStep} of {totalSteps}
-        </div> */}
+        <p className="mt-3 text-center text-sm text-red-900 lg:sr-only" aria-live="polite">{currentStep} / {totalSteps}</p>
       </div>
     </div>
   );

@@ -1,0 +1,97 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const read = file => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
+
+test("MOB-001: shared legal copy stays intact and may wrap", () => {
+  const footer = read("components/dashboard/GetInTouch.tsx");
+  assert.match(footer, /whitespace-normal \[overflow-wrap:anywhere\]/);
+  assert.match(footer, /getPageText\("copyright"\)/);
+  assert.match(footer, /getPageText\("trademark"\)/);
+  assert.match(footer, /flex flex-wrap gap-4/);
+});
+
+test("MOB-004: every progress state fits the 320px layout budget", () => {
+  const source = read("components/lessons/LessonProgressTracker.tsx");
+  assert.match(source, /gap-1 sm:gap-2 lg:gap-4/);
+  assert.match(source, /w-8 h-8 sm:w-10 sm:h-10 lg:w-16 lg:h-16/);
+  assert.match(source, /h-1 w-3 shrink min-w-0/);
+  const match = source.match(/const getVisibleSteps = \(\) => \{([\s\S]*?)\n  \};/);
+  assert.ok(match, "existing visible-state logic");
+  const body = match[1].replace('const visible: (number | "dots")[]', 'const visible');
+  for (let totalSteps = 1; totalSteps <= 100; totalSteps++) {
+    for (let currentStep = 1; currentStep <= totalSteps; currentStep++) {
+      const steps = vm.runInNewContext("(() => {" + body + "})()", {totalSteps, currentStep});
+      assert.ok(steps.includes(currentStep));
+      assert.equal(steps[0], 1);
+      assert.equal(steps.at(-1), totalSteps);
+      // 32px circles, 16px dots, 4px gaps; connectors may shrink to 0.
+      // Count connector gaps because each connector is a separate flex child.
+      const numbers = steps.filter(s => s !== "dots").length;
+      const dots = steps.length - numbers;
+      const connectors = steps.filter((s, i) => i && s !== "dots" && steps[i-1] !== "dots").length;
+      const minimum = numbers * 32 + dots * 16 + Math.max(0, steps.length + connectors - 1) * 4 + 8;
+      assert.ok(minimum <= 288, `${currentStep}/${totalSteps}: ${minimum}px`);
+    }
+  }
+});
+
+test("MOB-005/006/007: vocabulary, tones and navigation retain full content and separate space", () => {
+  const normal = read("components/lessons/contents/NormalContent.tsx");
+  assert.match(normal, /text-\[clamp\(2rem,8vw,3\.75rem\)\]/);
+  assert.match(normal, /\{contentData\[1\]\}/);
+  assert.match(normal, /flex-wrap justify-center/);
+  assert.match(normal, /splitTones\(content\.translation\)/);
+  const renderer = read("components/lessons/ContentRenderer.tsx");
+  assert.match(renderer, /mt-5 mb-6 lg:mt-0 lg:mb-0 lg:absolute/);
+  assert.match(renderer, /onClick=\{onPrevious\}/);
+  assert.match(renderer, /onClick=\{handleNext\}/);
+});
+
+test("MOB-002/003/012: both chat inputs can shrink without removing the send control", () => {
+  for (const file of ["app/premium/chat-with-ore/page.tsx", "components/lessons/contents/InLessonChatWIthOre.tsx"]) {
+    const source = read(file);
+    assert.match(source, /flex-1 min-w-0 w-0/);
+    assert.match(source, /\[overflow-wrap:anywhere\]/);
+    assert.match(source, /onClick=\{sendMessage\}/);
+    assert.match(source, /aria-label=.*Send message/);
+  }
+  const ore = read("app/premium/chat-with-ore/page.tsx");
+  assert.match(ore, /id="ore-input-help"/);
+  assert.match(ore, /For translation, start with translate/);
+  assert.match(ore, /aria-describedby=\{dailyLimitReached \? "ore-daily-limit-notice" : "ore-input-help"\}/);
+});
+
+test("MOB-008/009/016: cards fit their own scroll rail and preserve lesson title", () => {
+  const cards = read("components/dashboard/UserLessonDataComponent.tsx");
+  assert.match(cards, /w-\[min\(350px,100cqw\)\]/);
+  assert.match(cards, /\[container-type:inline-size\]/);
+  assert.doesNotMatch(cards, /data\?\.title\.slice\(0,/);
+  for (const file of ["AllCourses", "AllSteps"]) {
+    assert.match(read("components/dashboard/Lessons/" + file + ".tsx"), /min-w-0 sm:min-w-\[280px\]/);
+  }
+});
+
+test("MOB-010/011: pronunciation and text-to-speech remain accessible at narrow widths", () => {
+  const para = read("components/lessons/contents/InLessonRecordWithPara.tsx");
+  assert.match(para, /max-h-\[calc\(100vh-24px\)\]/);
+  assert.match(para, /overflow-y-auto overscroll-contain/);
+  assert.match(para, /<ParaPitchGraph feedback=\{processedData.pitchFeedback\}/);
+  const owe = read("app/premium/listen-with-owe/page.tsx");
+  assert.match(owe, /flex-1 min-w-0 w-0 border rounded/);
+  assert.match(owe, /onClick=\{handleSpeak\}/);
+  assert.match(owe, /onClick=\{handleToneMark\}/);
+});
+
+test("MOB-013/014/015: flashcards grow, alerts stay inside mobile viewport, email can wrap", () => {
+  const flashcards = read("app/flashcards/flash-cards/page.tsx");
+  assert.match(flashcards, /relative col-start-1 row-start-1 sm:absolute/);
+  assert.match(flashcards, /\{yorubaWord\}/);
+  assert.match(flashcards, /\{transcription\}/);
+  const css = read("app/globals.css");
+  assert.match(css, /@media \(max-width: 639px\) \{\s*\.custom-alerts \{/);
+  assert.match(css, /left: 12px !important;\s*right: 12px !important;/);
+  assert.match(read("components/userProfile/profile/UserProfileDetailsCard.tsx"), /max-w-full \[overflow-wrap:anywhere\]/);
+});
