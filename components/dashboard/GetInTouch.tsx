@@ -19,23 +19,23 @@ const GetInTouch = ({ isDark }: { isDark?: boolean }) => {
       className={`${theme === "dark" || isDark ? "bg-[#012657]" : "bg-[#dff9fb]"}`}
       style={{ fontFamily: "Lexend" }}
     >
-      <div className="flex-shrink-0 pb-12 flex gap-[20px] flex-col justify-center items-center">
-        <section className="flex flex-col items-center gap-[10px]">
+      <div className="w-full min-w-0 pb-12 px-4 flex gap-[20px] flex-col justify-center items-center text-center">
+        <section className="flex w-full min-w-0 flex-col items-center gap-[10px]">
           <div
             className={`font-medium text-[16px] ${theme === "dark" || isDark ? "text-[#F0F0F0]" : "text-[#343434]"
-              } leading-[125%] whitespace-nowrap flex-shrink-0`}
+              } leading-[125%] max-w-full whitespace-normal [overflow-wrap:anywhere]`}
           >
             {getPageText("copyright")}
           </div>
           <div
             className={`font-medium text-[14px] ${theme === "dark" || isDark ? "text-[#F0F0F0]" : "text-[#343434]"
-              } leading-[125%] whitespace-nowrap flex-shrink-0`}
+              } leading-[125%] max-w-full whitespace-normal [overflow-wrap:anywhere]`}
           >
             {getPageText("trademark")}
           </div>
           <div
             className={`font-medium text-[16px] ${theme === "dark" || isDark ? "text-[#F0F0F0]" : "text-[#343434]"
-              } leading-[125%] whitespace-nowrap flex-shrink-0`}
+              } leading-[125%] max-w-full whitespace-normal [overflow-wrap:anywhere]`}
           >
             <Link onClick={() => setLoading(true)} href="/terms-of-service">
               <span className="underline">{getPageText("terms")}</span>
@@ -47,7 +47,7 @@ const GetInTouch = ({ isDark }: { isDark?: boolean }) => {
           </div>
         </section>
 
-        <section className="flex gap-[22px] justify-center items-center">
+        <section className="flex flex-wrap gap-4 sm:gap-[22px] justify-center items-center max-w-full">
           <div
             className={`font-medium text-[16px] ${theme === "dark" || isDark ? "text-[#F0F0F0]" : "text-[#343434]"
               } leading-[100%] whitespace-nowrap flex-shrink-0`}
@@ -55,7 +55,7 @@ const GetInTouch = ({ isDark }: { isDark?: boolean }) => {
             {getPageText("get_in_touch")}
           </div>
 
-          <div className="flex justify-center items-center gap-6">
+          <div className="flex flex-wrap justify-center items-center gap-3 sm:gap-6">
             <div
               className={`flex items-center gap-2 rounded-full bg-[#5EB3D2] p-[10px] ${theme === "dark" || isDark ? "text-white" : "text-[#012657]"
                 } text-2xl`}

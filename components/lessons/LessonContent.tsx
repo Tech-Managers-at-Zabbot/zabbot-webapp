@@ -256,12 +256,12 @@ const LessonContent = () => {
         </div>
       </section> */}
 
-      <section className="flex z-10 flex-col gap-10 justify-center w-full items-center">
+      <section className="flex z-10 flex-col gap-6 sm:gap-10 justify-center w-full min-w-0 items-center">
         {currentStep === "content" && (
           <LessonProgress
             lessonNumber={lesson?.orderNumber}
             lessonTitle={lesson?.title}
-            totalSteps={lesson?.totalContents}
+            totalSteps={contents.length}
             currentStep={currentContentIndex + 1}
           />
         )}
@@ -283,7 +283,7 @@ const LessonContent = () => {
               where you left off. Feel free to exit at any time everything will
               be here when you return.
             </p>
-            <div className="flex justify-center gap-4">
+            <div className="flex flex-wrap justify-center gap-4">
               <InAppButton
                 background="#EBEBEB"
                 onClick={() => setHomeModal(false)}

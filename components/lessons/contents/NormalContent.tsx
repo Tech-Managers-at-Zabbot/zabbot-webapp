@@ -60,10 +60,10 @@ const NormalComponentComponent = ({
   };
 
   return (
-    <div className="w-full flex flex-col justify-center items-center mb-2 px-4"
+    <div className="w-full min-w-0 flex flex-col justify-center items-center mb-2 px-1 sm:px-4"
       style={{ fontFamily: "Lexend" }}
     >
-      <div className="w-full max-w-[90%] sm:max-w-[500px] md:max-w-[700px] lg:max-w-[600px] flex flex-col justify-center items-center">
+      <div className="w-full min-w-0 max-w-full sm:max-w-[500px] md:max-w-[700px] lg:max-w-[600px] flex flex-col justify-center items-center">
         {/* Image Container */}
         {lessonImg && (
           <div className="w-full mb-6 sm:mb-8">
@@ -102,7 +102,7 @@ const NormalComponentComponent = ({
             {contentData[0]}
           </div>
 
-          <div className="text-[#F15B29] text-[60px] font-[700]">
+          <div className="text-[#F15B29] text-[clamp(2rem,8vw,3.75rem)] md:text-[60px] leading-[1.3] font-[700] [overflow-wrap:anywhere]">
             {contentData[1]}
           </div>
         </div>
@@ -110,12 +110,12 @@ const NormalComponentComponent = ({
         {/* Translation */}
         {content?.translation && (
           <div className="w-full flex flex-col justify-center text-center items-center">
-            <div className="inline-flex flex-wrap gap-2 rounded-lg px-4">
+            <div className="flex max-w-full flex-wrap justify-center gap-1 sm:gap-2 rounded-lg px-0 sm:px-4">
               {splitTones(content.translation).map((tone, index) => (
                 <button
                   key={`${tone}-${index}`}
                   className="text-[#E3A261] text-sm sm:text-base font-medium 
-                     px-2 py-1 rounded-md
+                     min-h-11 px-2 py-1 rounded-md
                      hover:cursor-pointer transition hover:text-[#F15B29]"
                   onClick={() => setSelectedTone(tone)}
                 >
@@ -124,8 +124,9 @@ const NormalComponentComponent = ({
               ))}
             </div>
             <div className="flex flex-col sm:flex-row gap-4 mb-2 mt-6 w-full items-center justify-center">
-              <div>
+              <div className="w-full max-w-[230px]">
                 <InAppButton
+                  width="100%"
                   background="#EB5017"
                   onClick={() => setShowChatModal(true)}
                 >
@@ -135,8 +136,9 @@ const NormalComponentComponent = ({
                   </div>
                 </InAppButton>
               </div>
-              <div>
+              <div className="w-full max-w-[230px]">
                 <InAppButton
+                  width="100%"
                   background="#EB5017"
                   onClick={() => setShowPronunciationModal(true)}
                 >

@@ -224,13 +224,13 @@ const AllSteps = () => {
               {/* // ))} */}
             </div>
           ) : (
-            <div className="flex flex-wrap justify-center sm:justify-center items-center gap-4 sm:gap-6 md:gap-4">
+            <div className="grid w-full min-w-0 justify-center items-start gap-4 sm:gap-6 md:gap-4"
+              style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 320px))" }}>
               {currentPageData.map(
                 (lessonProgressData: Record<string, any>, index: number) => (
                   <div
                     key={lessonProgressData?.id ?? index}
-                    className="relative w-full min-w-[280px] max-w-[320px] flex-1 basis-[280px]"
-                    style={{ maxWidth: "calc(20% - 1.6rem)" }}
+                    className="relative w-full min-w-0"
                   >
                     {(() => {
                       const tileState = resolveTileAccess({

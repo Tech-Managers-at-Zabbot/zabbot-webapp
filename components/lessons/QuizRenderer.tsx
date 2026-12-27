@@ -313,7 +313,7 @@ const QuizRenderer: React.FC<QuizRendererProps> = ({
 
   return (
     <div
-      className="items-center z-10 flex flex-col justify-center w-full h-full mx-auto px-2 sm:px-4 relative"
+      className="items-center z-10 flex flex-col justify-center w-full min-w-0 h-full mx-auto px-2 sm:px-4 relative"
       style={{ fontFamily: "Lexend" }}
     >
       <div className="mt-6 md:mt-2">
@@ -323,7 +323,7 @@ const QuizRenderer: React.FC<QuizRendererProps> = ({
       </div>
 
       {/* ATTEMPT INDICATOR UI */}
-      <div className="mb-4 sm:mb-6 text-center">
+      <div className="w-full min-w-0 max-w-full mb-4 sm:mb-6 text-center">
         <div className="inline-flex items-center gap-2 bg-white/80 px-4 py-2 rounded-full shadow-sm">
           <span className="text-sm font-medium text-gray-700">Attempts:</span>
           {[...Array(maxAttempts)].map((_, i) => (
@@ -346,7 +346,7 @@ const QuizRenderer: React.FC<QuizRendererProps> = ({
           </p>
         )}
         {attemptCount >= maxAttempts && !isCorrect && (
-          <p className="text-sm text-red-600 mt-2 font-medium">
+          <p className="w-full min-w-0 px-2 text-sm text-red-600 mt-2 font-medium whitespace-normal [overflow-wrap:anywhere]">
             No attempts remaining. Correct answer:{" "}
             {revealedAnswer || quiz.correctAnswer || quiz.correctOption || "Review the lesson to try again."}
           </p>

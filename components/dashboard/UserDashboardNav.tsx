@@ -176,14 +176,11 @@ const UserDashboardNavbar = ({ showLogo = false }) => {
     },
     {
       name: "Settings",
-      route: "#",
+      route: "/user-settings",
       iconPath: "/userDashboard/settings.svg",
-      isActiveIconPath: "#",
-      action: () => {
-        setLoading(true);
-        router.push("/user-settings");
-      },
-      useAction: true,
+      isActiveIconPath: "/userDashboard/settings.svg",
+      action: () => "",
+      useAction: false,
       disabled: false,
     },
     {
@@ -261,8 +258,8 @@ const UserDashboardNavbar = ({ showLogo = false }) => {
     const routeTab = new URLSearchParams(query).get("tab");
 
     if (pathname === path && routeTab === currentTab) {
-      // Re-selecting either newly enabled mobile settings tab closes the drawer.
-      if (path === "/user-settings" && (routeTab === "profile" || routeTab === "notifications")) {
+      // Re-selecting any settings route closes the drawer without starting a loader.
+      if (path === "/user-settings") {
         setIsMobileMenuOpen(false);
       }
       return;

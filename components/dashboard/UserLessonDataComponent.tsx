@@ -33,7 +33,7 @@ export const LessonProgressCard = ({
 
   return (
     <div
-      className={`bg-white flex relative transition-all duration-300 gap-[10px] w-[350px] sm:w-[400px] h-[188px] rounded-sm border flex-shrink-0 ${isClickable
+      className={`bg-white flex relative transition-all duration-300 gap-[10px] w-[min(350px,100cqw)] sm:w-[400px] min-h-[188px] sm:h-[188px] rounded-sm border flex-shrink-0 ${isClickable
         ? "hover:cursor-pointer transform hover:scale-105 hover:shadow-xl"
         : "opacity-60 cursor-not-allowed"
         }`}
@@ -45,8 +45,8 @@ export const LessonProgressCard = ({
         }
       }}
     >
-      <section className="w-1/2 flex-shrink-0">
-        <div className="relative w-[170px] sm:w-[194px] h-full">
+      <section className="w-[38%] sm:w-1/2 flex-shrink-0">
+        <div className="relative w-full sm:w-[194px] h-full min-h-[186px]">
           <DashboardThumbnail
             src={imagePath}
             fallbackSrc="/userDashboard/yoruba/coming-soon.svg"
@@ -60,7 +60,7 @@ export const LessonProgressCard = ({
       </section>
 
       <section
-        className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2"
+        className="absolute top-1/2 left-[38%] sm:left-1/2 transform -translate-x-1/2 -translate-y-1/2"
       // onClick={() => {
       //   router.push("/lesson");
       //   setLoading(true);
@@ -80,22 +80,18 @@ export const LessonProgressCard = ({
         </div>
       </section>
 
-      <section className="flex flex-col justify-between p-[10px] w-1/2 pr-4 min-w-0">
+      <section className="flex flex-col justify-between p-[10px] flex-1 pr-2 sm:pr-4 min-w-0">
         <div className="flex flex-col gap-[8px]">
-          <h3 className="font-medium text-[16px] sm:text-[18px] leading-[100%] text-[#000000] line-clamp-2">
-            {data?.title?.length > 15
-              ? data?.title.slice(0, 15) + "..."
-              : data?.title}
+          <h3 className="font-medium text-[16px] sm:text-[18px] leading-[125%] [overflow-wrap:anywhere] text-[#000000] line-clamp-2">
+            {data?.title}
           </h3>
-          <div className="font-light text-[#666666] text-[11px] sm:text-[12px] leading-[100%] line-clamp-3">
-            {data?.headLineTag?.length > 150
-              ? data?.headLineTag.slice(0, 150) + "..."
-              : data?.headLineTag}
+          <div className="font-light text-[#666666] text-[11px] sm:text-[12px] leading-[125%] line-clamp-3 [overflow-wrap:anywhere]">
+            {data?.headLineTag}
           </div>
         </div>
 
         <div className="flex flex-col gap-[4px]">
-          <div className="font-medium text-[11px] sm:text-[12px] flex justify-between leading-[145%] text-[#1D2739]">
+          <div className="font-medium text-[11px] sm:text-[12px] flex flex-wrap gap-x-2 justify-between leading-[145%] text-[#1D2739]">
             <span>{data?.estimatedDuration} min</span>
             <span>{data?.totalContents} {data?.totalContents === 1 ? "Bite" : "Bites"}</span>
           </div>
@@ -135,7 +131,7 @@ export const CoursesCard = ({
 
   return (
     <div
-      className={`flex flex-col relative gap-[20px] w-full h-[330px] rounded-[14px] border border-[#254E83] ${isClickable
+      className={`flex flex-col relative gap-[20px] w-full min-h-[330px] sm:h-[330px] rounded-[14px] border border-[#254E83] ${isClickable
         ? "hover:cursor-pointer transform hover:scale-105 hover:shadow-xl"
         : "opacity-60 cursor-not-allowed"
         }`}
@@ -201,12 +197,10 @@ export const CoursesCard = ({
       <section className="flex flex-col gap-[16px] justify-between p-[10px] flex-1">
         <div className="flex flex-col gap-[8px]">
           <h3
-            className="font-medium text-[16px] sm:text-[18px] leading-[100%]"
+            className="font-medium text-[16px] sm:text-[18px] leading-[125%] [overflow-wrap:anywhere]"
             style={{ color: theme === "dark" ? "#FFFFFF" : "#000000" }}
           >
-            {data?.title?.length > 50
-              ? data?.title.slice(0, 50) + "..."
-              : data?.title}
+            {data?.title}
           </h3>
           {/* <div className="font-light text-[#666666] text-[11px] sm:text-[12px] leading-[100%]">
             {data?.description?.length > 50
@@ -217,7 +211,7 @@ export const CoursesCard = ({
 
         <div className="flex flex-col gap-[4px]">
           <div
-            className="font-medium text-[11px] sm:text-[12px] flex justify-between leading-[145%]"
+            className="font-medium text-[11px] sm:text-[12px] flex flex-wrap gap-x-2 justify-between leading-[145%]"
             style={{ color: theme === "dark" ? "#7AACD3" : "#333333" }}
           >
             <span>{data?.estimatedDuration} min</span>
@@ -246,7 +240,7 @@ export const LessonsCard = ({
   return (
     <div
       // className="bg-white hover:cursor-pointer transition-all duration-300 transform hover:scale-105 hover:shadow-xl flex flex-col relative gap-[20px] w-full max-w-[278px] min-w-[200px] h-[325px] rounded-lg border border-[#E1E1E1] flex-shrink-0 mx-auto"
-      className={`flex flex-col bg-white relative gap-[20px] w-full h-[300px] max-w-[278px] min-w-[300px] rounded-[14px] border border-[#254E83] ${isClickable
+      className={`flex flex-col bg-white relative gap-[20px] w-full min-h-[300px] max-w-[300px] min-w-0 rounded-[14px] border border-[#254E83] ${isClickable
         ? "hover:cursor-pointer transform hover:scale-105 hover:shadow-xl"
         : "opacity-60 cursor-not-allowed"
         }`}
@@ -274,15 +268,13 @@ export const LessonsCard = ({
 
       <section className="flex flex-col gap-[16px] justify-between p-[10px] flex-1">
         <div className="flex flex-col gap-[8px]">
-          <h3 className="font-medium text-[16px] sm:text-[18px] leading-[100%] text-[#000000]">
-            {data?.title?.length > 50
-              ? data?.title.slice(0, 50) + "..."
-              : data?.title}
+          <h3 className="font-medium text-[16px] sm:text-[18px] leading-[125%] [overflow-wrap:anywhere] text-[#000000]">
+            {data?.title}
           </h3>
         </div>
 
         <div className="flex flex-col gap-[4px]">
-          <div className="font-medium text-[11px] sm:text-[12px] flex justify-between leading-[145%] text-[#1D2739]">
+          <div className="font-medium text-[11px] sm:text-[12px] flex flex-wrap gap-x-2 justify-between leading-[145%] text-[#1D2739]">
             <span>{data?.estimatedDuration} min</span>
             <span>
               {data?.totalLessons} {data?.totalLessons === 1 ? "step" : "steps"}
@@ -308,7 +300,7 @@ export const LessonsCard2 = ({
   return (
     <div
       // className="bg-white hover:cursor-pointer transition-all duration-300 transform hover:scale-105 hover:shadow-xl flex flex-col relative gap-[20px] w-full max-w-[278px] min-w-[200px] h-[300px] rounded-lg border border-[#E1E1E1] flex-shrink-0 mx-auto"
-      className={`flex flex-col relative gap-[20px] w-full h-[300px] rounded-[14px] border border-[#254E83] ${(isClickable ?? data?.isActive)
+      className={`flex flex-col relative gap-[20px] w-full min-h-[300px] sm:h-[300px] rounded-[14px] border border-[#254E83] ${(isClickable ?? data?.isActive)
         ? "hover:cursor-pointer transform hover:scale-105 hover:shadow-xl"
         : "opacity-60 cursor-not-allowed"
         }`}
@@ -335,18 +327,16 @@ export const LessonsCard2 = ({
       <section className="flex flex-col gap-[16px] justify-between p-[10px] flex-1">
         <div className="flex flex-col gap-[8px]">
           <h3
-            className="font-medium text-[16px] sm:text-[18px] leading-[100%]"
+            className="font-medium text-[16px] sm:text-[18px] leading-[125%] [overflow-wrap:anywhere]"
             style={{ color: theme === "dark" ? "#FFFFFF" : "#000000" }}
           >
-            {data?.title?.length > 50
-              ? data?.title.slice(0, 50) + "..."
-              : data?.title}
+            {data?.title}
           </h3>
         </div>
 
         <div className="flex flex-col gap-[4px]">
           <div
-            className="font-medium text-[11px] sm:text-[12px] flex justify-between leading-[145%] text-[#1D2739]"
+            className="font-medium text-[11px] sm:text-[12px] flex flex-wrap gap-x-2 justify-between leading-[145%] text-[#1D2739]"
             style={{ color: theme === "dark" ? "#7AACD3" : "#333333" }}
           >
             <span>{data?.estimatedDuration} min</span>
@@ -375,7 +365,7 @@ export const StepsCard = ({
 
   return (
     <div
-      className={`flex flex-col relative gap-[20px] w-full h-[330px] rounded-[14px] border border-[#254E83] ${isClickable
+      className={`flex flex-col relative gap-[20px] w-full min-h-[330px] sm:h-[330px] rounded-[14px] border border-[#254E83] ${isClickable
         ? "hover:cursor-pointer transform hover:scale-105 hover:shadow-xl"
         : "opacity-60 cursor-not-allowed"
         }`}
@@ -441,12 +431,10 @@ export const StepsCard = ({
       <section className="flex flex-col gap-[16px] justify-between p-[10px] flex-1">
         <div className="flex flex-col gap-[8px]">
           <h3
-            className="font-medium text-[16px] sm:text-[18px] leading-[100%]"
+            className="font-medium text-[16px] sm:text-[18px] leading-[125%] [overflow-wrap:anywhere]"
             style={{ color: theme === "dark" ? "#FFFFFF" : "#000000" }}
           >
-            {data?.title?.length > 50
-              ? data?.title.slice(0, 50) + "..."
-              : data?.title}
+            {data?.title}
           </h3>
           {/* <div className="font-light text-[#666666] text-[11px] sm:text-[12px] leading-[100%]">
             {data?.description?.length > 50
@@ -457,7 +445,7 @@ export const StepsCard = ({
 
         <div className="flex flex-col gap-[4px]">
           <div
-            className="font-medium text-[11px] sm:text-[12px] flex justify-between leading-[145%]"
+            className="font-medium text-[11px] sm:text-[12px] flex flex-wrap gap-x-2 justify-between leading-[145%]"
             style={{ color: theme === "dark" ? "#7AACD3" : "#333333" }}
           >
             <span>{data?.estimatedDuration} min</span>
@@ -560,7 +548,7 @@ const UserLessonDataComponent: React.FC<UserLessonDataComponentProps> = ({
 
   return (
     <div
-      className={`flex flex-col h-full min-h-[350px] gap-[${gap}] border shadow-sm border-[#EAECF0] rounded-lg w-full z-10`}
+      className={`flex flex-col h-full min-h-[350px] gap-[${gap}] border shadow-sm border-[#EAECF0] rounded-lg w-full min-w-0 z-10`}
       style={{
         fontFamily: "Lexend",
         maxWidth,
@@ -629,7 +617,7 @@ const UserLessonDataComponent: React.FC<UserLessonDataComponentProps> = ({
       </section>
 
       <section
-        className="overflow-x-auto scrollbar-hide"
+        className="overflow-x-auto scrollbar-hide w-full min-w-0 [container-type:inline-size]"
         ref={scrollRef}
         style={{
           scrollbarWidth: "none",
