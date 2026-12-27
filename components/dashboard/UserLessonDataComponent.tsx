@@ -240,7 +240,7 @@ export const LessonsCard = ({
   return (
     <div
       // className="bg-white hover:cursor-pointer transition-all duration-300 transform hover:scale-105 hover:shadow-xl flex flex-col relative gap-[20px] w-full max-w-[278px] min-w-[200px] h-[325px] rounded-lg border border-[#E1E1E1] flex-shrink-0 mx-auto"
-      className={`flex flex-col bg-white relative gap-[20px] w-full min-h-[300px] sm:h-[300px] max-w-[300px] min-w-0 sm:min-w-[300px] rounded-[14px] border border-[#254E83] ${isClickable
+      className={`flex flex-col bg-white relative gap-[20px] w-full min-h-[300px] max-w-[300px] min-w-0 rounded-[14px] border border-[#254E83] ${isClickable
         ? "hover:cursor-pointer transform hover:scale-105 hover:shadow-xl"
         : "opacity-60 cursor-not-allowed"
         }`}
