@@ -152,3 +152,31 @@ test("MOB-01C quiz feedback modals scroll within the viewport and keep buttons i
   assert.match(quiz, /whitespace-normal \[overflow-wrap:anywhere\]">\s*No attempts remaining\. Correct answer:/);
   assert.match(quiz, /revealedAnswer \|\| quiz.correctAnswer \|\| quiz.correctOption/);
 });
+
+test("MC-026B/C: payment history indicates actual overflow and responds to scroll and resize", () => {
+  const settings = read("app/user-settings/page.tsx");
+  const table = read("components/general/Table.tsx");
+  assert.match(settings, /<Table columns=\{columns\} data=\{paymentHistory\} horizontalScrollLabel="Payment History table"/);
+  assert.match(table, /horizontalScrollLabel && scrollHint &&/);
+  assert.match(table, /Scroll right to see more/);
+  assert.match(table, /Scroll left to see earlier columns/);
+  assert.match(table, /observer\?\.observe\(container\)/);
+  assert.match(table, /observer\?\.observe\(table\)/);
+  assert.match(table, /removeEventListener\("scroll", updateScrollHint\)/);
+  assert.match(table, /removeEventListener\("resize", updateScrollHint\)/);
+  assert.match(table, /observer\?\.disconnect\(\)/);
+  const expression = table.match(/const updateScrollHint = \(\) => \{([\s\S]*?)\n    \};/);
+  assert.ok(expression);
+  for (const [scrollWidth, clientWidth, scrollLeft, expected] of [
+    [600, 280, 0, "right"], [600, 280, 160, "right"],
+    [600, 280, 320, "left"], [600, 600, 0, null],
+    [600, 900, 0, null], [601, 600, 0, null],
+  ]) {
+    let actual;
+    vm.runInNewContext(expression[1], {
+      container: {scrollWidth, clientWidth, scrollLeft},
+      setScrollHint: value => { actual = value; },
+    });
+    assert.equal(actual, expected);
+  }
+});
