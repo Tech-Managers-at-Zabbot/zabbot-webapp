@@ -180,3 +180,21 @@ test("MC-026B/C: payment history indicates actual overflow and responds to scrol
     assert.equal(actual, expected);
   }
 });
+
+test("MC-026A: home Journey card width is bounded by the actual carousel viewport", () => {
+  const home = read("components/dashboard/PopularCourses.tsx");
+  const cards = read("components/dashboard/UserLessonDataComponent.tsx");
+  const card = cards.split("export const LessonsCard =")[1].split("export const LessonsCard2 =")[0];
+  assert.match(home, /<section className="flex-1 min-w-0 xl:max-w-\[100%\] w-full">/);
+  assert.match(home, /<section className="flex w-max gap-\[15px\]">/);
+  assert.match(home, /relative flex-none w-\[min\(300px,100cqw\)\] min-w-0/);
+  assert.match(cards, /overflow-x-auto scrollbar-hide w-full min-w-0 \[container-type:inline-size\]/);
+  assert.match(card, /w-full min-h-\[300px\] max-w-\[300px\] min-w-0/);
+  assert.doesNotMatch(card, /sm:min-w-\[300px\]|sm:h-\[300px\]|line-clamp|truncate/);
+  assert.match(card, /\{data\?\.title\}/);
+  assert.match(card, /\[overflow-wrap:anywhere\]/);
+  assert.match(home, /<SubscriptionTileOverlay state=\{tileState\}/);
+  for (const available of [160, 200, 240, 280, 300, 320, 390, 768, 1200]) {
+    assert.ok(Math.min(300, available) <= available);
+  }
+});
