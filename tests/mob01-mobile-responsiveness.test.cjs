@@ -132,3 +132,23 @@ test("MOB-01C progress uses actual ordered content pages, not vocabulary metadat
   });
   assert.deepEqual(labels, ["1/5", "2/5", "3/5", "4/5", "5/5"]);
 });
+
+test("MOB-01C quiz feedback modals scroll within the viewport and keep buttons in flow", () => {
+  for (const file of ["QuizFailureModal", "QuizSuccessModal"]) {
+    const modal = read("components/lessons/" + file + ".tsx");
+    assert.match(modal, /fixed inset-0 z-50 flex items-center justify-center p-3/);
+    assert.match(modal, /max-h-full flex-col items-center gap-4 overflow-y-auto overscroll-contain/);
+    assert.match(modal, /max-h-\[30vh\]/);
+    assert.match(modal, /min-w-0 \[overflow-wrap:anywhere\]|min-w-0 text-base.*\[overflow-wrap:anywhere\]/);
+    assert.match(modal, /<InAppButton[\s\S]*?width="100%"/);
+    assert.doesNotMatch(modal, /absolute top-\[80%\]|absolute bottom-10/);
+  }
+  const failure = read("components/lessons/QuizFailureModal.tsx");
+  assert.match(failure, /You have exhausted your attempts for this question. Try the next one/);
+  assert.match(failure, /onClick=\{isAttemptExhausted \? onNext : onClose\}/);
+  assert.match(failure, /\{isAttemptExhausted \? "Next" : "Try Again!"\}/);
+  assert.match(read("components/lessons/QuizSuccessModal.tsx"), /onClick=\{onNext\}/);
+  const quiz = read("components/lessons/QuizRenderer.tsx");
+  assert.match(quiz, /whitespace-normal \[overflow-wrap:anywhere\]">\s*No attempts remaining\. Correct answer:/);
+  assert.match(quiz, /revealedAnswer \|\| quiz.correctAnswer \|\| quiz.correctOption/);
+});
