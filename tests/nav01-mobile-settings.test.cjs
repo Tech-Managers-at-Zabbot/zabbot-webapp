@@ -145,3 +145,33 @@ test("existing desktop Marketplace and Payment behavior remains unchanged", () =
   assert.deepEqual(m.routes, ["/user-settings?tab=payment"]);
   assert.deepEqual(m.loads, []);
 });
+
+test("mobile Settings opens the default profile route from the dashboard without a loader", () => {
+  const m = mount();
+  m.open();
+  m.item("Settings").props.onClick();
+  assert.deepEqual(m.routes, ["/user-settings"]);
+  assert.deepEqual(m.loads, []);
+  assert.equal(m.menu(m.render()), undefined);
+});
+for (const tab of ["profile", "payment", "notifications", "achievements"]) {
+  test(`mobile Settings returns from ${tab} to the default profile without a loader`, () => {
+    const m = mount({ pathname: "/user-settings", tab });
+    m.open();
+    m.item("Settings").props.onClick();
+    assert.deepEqual(m.routes, ["/user-settings"]);
+    assert.deepEqual(m.loads, []);
+    assert.equal(m.menu(m.render()), undefined);
+  });
+}
+test("re-selecting the default Settings route closes the drawer without a stuck loader or invalid image", () => {
+  const m = mount({ pathname: "/user-settings" });
+  m.open();
+  const button = m.item("Settings");
+  assert.match(button.props.className, /bg-\[#FFE933\]/);
+  assert.equal(all(button, n => n.type === "mockImage")[0].props.src, "/userDashboard/settings.svg");
+  button.props.onClick();
+  assert.deepEqual(m.routes, []);
+  assert.deepEqual(m.loads, []);
+  assert.equal(m.menu(m.render()), undefined);
+});
