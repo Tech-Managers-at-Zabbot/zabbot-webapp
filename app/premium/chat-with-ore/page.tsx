@@ -151,7 +151,7 @@ const ChatWithOre = () => {
         />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
       </Head>
-      <main className="flex flex-col bg-[#002557] relative p-5">
+      <main className="flex flex-col bg-[#002557] relative p-2 sm:p-5">
         <section className="w-full">
           <div className="flex">
             {/* Left Pane */}
@@ -210,11 +210,11 @@ const ChatWithOre = () => {
             {/* Right Pane */}
             {/* Main content area */}
             <div
-              className=" flex overflow-hidden w-full"
+              className="flex min-w-0 w-full"
               style={{ fontFamily: "Lexend", backgroundColor: backgroundColor }}
             >
               {/* Main Content */}
-              <main className="flex-1 bg-[#04326B] overflow-y-auto p-6 ">
+              <main className="flex-1 min-w-0 bg-[#04326B] p-3 sm:p-6 ">
                 <div className="flex flex-col items-center mt-20 w-full">
                   <p className="text-white text-[28px] font-[500]">
                     Chat with Ọ̀rẹ́, Your Yorùbá AI Buddy
@@ -228,8 +228,8 @@ const ChatWithOre = () => {
                   </p>
 
                   {conversations && conversations.length > 0 && (
-                    <div className="max-auto max-w-[calc(100vw-50px)] overflow-x-hidden block lg:hidden">
-                      <div className="flex flex-row gap-4 overflow-y-auto scroll-smooth hide-scrollbar">
+                    <div className="mx-auto w-full min-w-0 block lg:hidden">
+                      <div className="flex flex-row gap-4 overflow-x-auto scroll-smooth hide-scrollbar">
                         {conversations.map((item) => (
                           <div
                             key={item.id}
@@ -299,7 +299,7 @@ const ChatWithOre = () => {
                     ))}
                 </div>
 
-                <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                <div className="flex-1 min-w-0 p-1 sm:p-4 space-y-4">
                   {messages.map((msg: any, idx: any) => (
                     <div
                       key={idx}
@@ -309,13 +309,13 @@ const ChatWithOre = () => {
                     >
                       {/* Conditionally render the user's icon on the left */}
                       {msg.role === "user" && (
-                        <div className="w-20 h-20 mr-2 flex-shrink-0 flex font-bold text-3xl items-center justify-center rounded-full bg-[#0098DE] text-white font-bold text-lg">
+                        <div className="w-10 h-10 sm:w-20 sm:h-20 mr-2 flex-shrink-0 flex font-bold text-3xl items-center justify-center rounded-full bg-[#0098DE] text-white font-bold text-lg">
                           {chatLetter}
                         </div>
                       )}
 
                       <div
-                        className={`px-4 py-2 rounded-lg max-w-xs md:max-w-md border border-2 border-[#33BBFA] ${msg.role === "user"
+                        className={`min-w-0 [overflow-wrap:anywhere] px-3 sm:px-4 py-2 rounded-lg max-w-xs md:max-w-md border border-2 border-[#33BBFA] ${msg.role === "user"
                           ? "bg-[#213F67] text-gray-900 rounded-bl-none"
                           : "bg-[#213F67] text-white rounded-br-none"
                           }`}
@@ -339,7 +339,7 @@ const ChatWithOre = () => {
 
                       {/* Conditionally render the assistant's icon on the right */}
                       {msg.role === "assistant" && (
-                        <div className="w-20 h-20 ml-2 flex-shrink-0 bg-[#0098DE] rounded-full flex items-center justify-center">
+                        <div className="w-10 h-10 sm:w-20 sm:h-20 ml-2 flex-shrink-0 bg-[#0098DE] rounded-full flex items-center justify-center">
                           <img
                             src="../../../../premium/zabbot-ore-robot.svg"
                             alt="Assistant Avatar"
@@ -376,7 +376,7 @@ const ChatWithOre = () => {
                 {subscriptionRequired && error && <SubscriptionRequiredNotice message={error} />}
 
                 {/* Input box */}
-                <div className={`flex items-center p-4 border rounded-lg mt-5 w-full ${
+                <div className={`flex items-center gap-2 p-2 sm:p-4 border rounded-lg mt-5 w-full min-w-0 ${
                   dailyLimitReached
                     ? "border-gray-500 bg-gray-300 opacity-75"
                     : "border-blue-500"
@@ -415,11 +415,12 @@ const ChatWithOre = () => {
                   <input
                     type="text"
                     placeholder={dailyLimitReached
-                      ? "Daily message limit reached. Chat resumes after midnight UTC."
-                      : "Ask me anything in English or in Yorùbá. My response will always be in both languages. For a translation request, start with translate"}
+                      ? "Daily limit reached"
+                      : "Ask Ọ̀rẹ́…"}
                     disabled={dailyLimitReached || loading || sending || chatBusy}
-                    aria-describedby={dailyLimitReached ? "ore-daily-limit-notice" : undefined}
-                    className={`flex-grow mx-2 px-3 h-15 py-1 rounded-lg focus:outline-none ${
+                    aria-label="Ask Ọ̀rẹ́ in English or Yorùbá"
+                    aria-describedby={dailyLimitReached ? "ore-daily-limit-notice" : "ore-input-help"}
+                    className={`flex-1 min-w-0 w-0 px-2 sm:px-3 h-15 py-1 text-base rounded-lg focus:outline-none ${
                       dailyLimitReached
                         ? "bg-gray-200 text-gray-600 placeholder-gray-600 cursor-not-allowed"
                         : "bg-white text-gray-700 placeholder-gray-500"
@@ -434,7 +435,7 @@ const ChatWithOre = () => {
                   />
 
                   <button
-                    className={`flex-shrink-0 p-3 rounded-lg ${
+                    className={`flex-shrink-0 p-2 sm:p-3 rounded-lg ${
                       dailyLimitReached ? "bg-gray-500 cursor-not-allowed" : "bg-[#0098DE]"
                     }`}
                     aria-label={dailyLimitReached ? "Daily chat message limit reached" : "Send message"}
@@ -448,6 +449,7 @@ const ChatWithOre = () => {
                   </button>
                 </div>
 
+                {!dailyLimitReached && <p id="ore-input-help" className="mt-2 text-sm text-white [overflow-wrap:anywhere]">Ask in English or Yorùbá. Responses are in both languages. For translation, start with translate.</p>}
                 <div className="flex flex-col items-center ">
                   <p className="text-white-500 font-[400] text-[14px] mt-1">
                     Ọ̀rẹ́ can make mistakes. Consider checking important

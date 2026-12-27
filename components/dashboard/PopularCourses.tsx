@@ -37,8 +37,8 @@ const PopularCourses = () => {
   ];
 
   return (
-    <div className="flex gap-[30px]">
-      <section className="flex-1 xl:max-w-[100%] w-full">
+    <div className="flex w-full min-w-0 gap-[30px]">
+      <section className="flex-1 min-w-0 xl:max-w-[100%] w-full">
         <UserLessonDataComponent
           title={getPageText("journey_into_yoruba")}
           subtitle={getPageText("journey_grows")}
@@ -62,12 +62,12 @@ const PopularCourses = () => {
               {/* ))} */}
             </div>
           ) : (
-            <section className="flex gap-[15px] min-w-max">
+            <section className="flex w-max gap-[15px]">
               {coursesToMap.map(
                 (lessonProgressData: Record<string, any>, index: number) => {
 
                   return (
-                    <div key={lessonProgressData?.id ?? index} className="relative">
+                    <div key={lessonProgressData?.id ?? index} className="relative flex-none w-[min(300px,100cqw)] min-w-0">
                       {(() => {
                         const tileState = resolveTileAccess({
                           isActive: lessonProgressData?.isActive === true,

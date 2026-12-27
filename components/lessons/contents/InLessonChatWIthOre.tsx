@@ -171,9 +171,9 @@ const sendMessage = async () => {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 bg-opacity-50 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 bg-opacity-50 p-2 sm:p-4">
       <div
-        className="bg-[#04326B] rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col"
+        className="bg-[#04326B] rounded-lg shadow-xl w-full min-w-0 max-w-4xl max-h-[90vh] supports-[height:100dvh]:max-h-[90dvh] flex flex-col overflow-y-auto"
         style={{ fontFamily: "Lexend" }}
       >
        {/* <div
@@ -186,9 +186,9 @@ const sendMessage = async () => {
         }}
       > */}
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-blue-500">
-          <div>
-            <h2 className="text-white text-2xl font-semibold">
+        <div className="flex items-start justify-between gap-2 p-3 sm:p-6 border-b border-blue-500 shrink-0">
+          <div className="min-w-0 [overflow-wrap:anywhere]">
+            <h2 className="text-white text-lg sm:text-2xl font-semibold [overflow-wrap:anywhere]">
               Practice with {word}
             </h2>
             <p className="text-yellow-500 text-sm mt-1">
@@ -197,7 +197,7 @@ const sendMessage = async () => {
           </div>
           <button
             onClick={onClose}
-            className="text-white hover:text-gray-300 hover:cursor-pointer transition-colors"
+            className="shrink-0 text-white hover:text-gray-300 hover:cursor-pointer transition-colors"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -217,7 +217,7 @@ const sendMessage = async () => {
         </div>
 
         {/* Messages Area */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-4">
+        <div className="flex-1 min-h-0 min-w-0 overflow-y-auto p-3 sm:p-6 space-y-4">
           {messages.map((msg, idx) => (
             <div
               key={idx}
@@ -233,7 +233,7 @@ const sendMessage = async () => {
               )}
 
               <div
-                className={`px-4 py-2 rounded-lg max-w-xs md:max-w-md border-2 border-[#33BBFA] ${
+                className={`min-w-0 [overflow-wrap:anywhere] px-3 sm:px-4 py-2 rounded-lg max-w-xs md:max-w-md border-2 border-[#33BBFA] ${
                   msg.role === "user"
                     ? "bg-[#213F67] text-white rounded-bl-none"
                     : "bg-[#213F67] text-white rounded-br-none"
@@ -273,9 +273,9 @@ const sendMessage = async () => {
         </div>
 
         {/* Input Area */}
-        <div className="p-6 border-t border-blue-500">
+        <div className="p-3 sm:p-6 border-t border-blue-500 shrink-0">
           {subscriptionNotice && <SubscriptionRequiredNotice message={subscriptionNotice} />}
-          <div className="flex items-center p-4 border border-blue-500 rounded-lg bg-white">
+          <div className="flex items-center gap-2 p-2 sm:p-4 border border-blue-500 rounded-lg bg-white min-w-0">
             <div className="flex-shrink-0">
               <svg
                 className="w-6 h-6 text-gray-800"
@@ -308,8 +308,9 @@ const sendMessage = async () => {
 
             <input
               type="text"
-              placeholder={`Ask questions about "${word}" in English or Yorùbá`}
-              className="flex-grow mx-2 px-3 py-2 bg-transparent text-gray-700 placeholder-gray-500 focus:outline-none"
+              placeholder="Ask Ọ̀rẹ́…"
+              aria-label={`Ask questions about ${word} in English or Yorùbá`}
+              className="flex-1 min-w-0 w-0 px-2 sm:px-3 py-2 text-base bg-transparent text-gray-700 placeholder-gray-500 focus:outline-none"
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
               onKeyDown={(e) => {
@@ -322,6 +323,7 @@ const sendMessage = async () => {
             <button
               className="flex-shrink-0 p-3 rounded-lg bg-[#0098DE] hover:bg-[#007ACC] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               onClick={sendMessage}
+              aria-label="Send message"
               disabled={loading}
             >
               <svg
@@ -339,7 +341,7 @@ const sendMessage = async () => {
             </button>
           </div>
 
-          <div className="flex flex-col items-center mt-2">
+          <div className="flex flex-col items-center mt-2 text-center">
             <p className="text-gray-400 text-sm">
               Ọ̀rẹ́ can make mistakes. Consider checking important information.
             </p>

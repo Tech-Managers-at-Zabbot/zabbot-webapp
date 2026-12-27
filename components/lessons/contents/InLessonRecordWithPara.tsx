@@ -281,30 +281,30 @@ const InLessonRecordWithPara = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:px-4"
       style={{ fontFamily: "Lexend" }}
     >
       <div
-        className="relative w-full max-w-md sm:max-w-lg md:max-w-xl rounded-2xl"
+        className="relative w-full min-w-0 max-w-md sm:max-w-lg md:max-w-xl rounded-2xl max-h-[calc(100vh-24px)] supports-[height:100dvh]:max-h-[calc(100dvh-24px)] overflow-y-auto overscroll-contain"
         style={{
           backgroundImage: "url('/lessons/green-background.png')",
           backgroundSize: "cover",
           backgroundPosition: "center",
         }}
       >
-        <div className="relative px-9 flex justify-end">
+        <div className="relative px-4 sm:px-9 flex justify-end">
           <button
             onClick={handleClose}
-            className="mt-10 cursor-pointer inline-block text-sm font-medium hover:text-[#FFDAB6] text-white/90 underline"
+            className="mt-4 sm:mt-10 cursor-pointer inline-block text-sm font-medium hover:text-[#FFDAB6] text-white/90 underline"
           >
             <X size={32} strokeWidth={2.5} />
           </button>
         </div>
 
-        <div className="p-8 md:p-20">
+        <div className="p-4 sm:p-8 md:p-20">
           <div className="flex flex-col items-center text-center">
             <div className="">
-              <h2 className="text-white text-xl md:text-2xl font-bold">
+              <h2 className="text-white text-xl md:text-2xl font-bold [overflow-wrap:anywhere]">
                 {word}
               </h2>
             </div>

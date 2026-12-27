@@ -42,7 +42,7 @@ const PreviewCard: React.FC<PreviewCardProps> = ({ yorubaWord, onClick }) => {
       style={{ fontFamily: "Lexend" }}
     >
       <div
-        className="w-full h-[590px] py-6 relative sm:h-[520px] md:h-[590px] flex flex-col items-center justify-center gap-4"
+        className="w-full min-h-[460px] py-10 relative sm:h-[520px] md:h-[590px] flex flex-col items-center justify-center gap-4"
         style={{
           borderRadius: "20px",
           border: "4px solid #FEE685",
@@ -69,10 +69,10 @@ const PreviewCard: React.FC<PreviewCardProps> = ({ yorubaWord, onClick }) => {
         >
           YORUBA
         </InAppButton>
-        <div className="text-3xl sm:text-4xl font-bold px-4 text-center text-[#7B3306]">
+        <div className="text-3xl sm:text-4xl font-bold px-4 text-center [overflow-wrap:anywhere] w-full text-[#7B3306]">
           {yorubaWord}
         </div>
-        <div className="opacity-70 font-[500] absolute bottom-10 text-[#79716B] flex items-end">
+        <div className="opacity-70 font-[500] mt-4 sm:absolute sm:bottom-10 text-[#79716B] flex items-end">
           Tap to reveal
         </div>
       </div>
@@ -112,13 +112,13 @@ const DetailsCard: React.FC<DetailsCardProps> = ({
       style={{ fontFamily: "Lexend" }}
     >
       <div
-        className="w-full h-[590px] sm:h-[520px] md:h-[590px] flex items-center justify-center"
+        className="w-full min-h-[460px] sm:min-h-0 sm:h-[520px] md:h-[590px] flex items-stretch justify-center"
         style={{
           perspective: "1000px",
         }}
       >
         <div
-          className="relative w-full h-full transition-transform duration-500"
+          className="relative w-full grid grid-cols-1 sm:block sm:h-full transition-transform duration-500"
           style={{
             transformStyle: "preserve-3d",
             transform: isFlipped ? "rotateY(180deg)" : "rotateY(0deg)",
@@ -126,7 +126,7 @@ const DetailsCard: React.FC<DetailsCardProps> = ({
         >
           {/* FRONT */}
           <div
-            className="absolute shadow-lg inset-0 flex flex-col items-center justify-center gap-4 text-white px-4"
+            className="relative col-start-1 row-start-1 sm:absolute sm:inset-0 shadow-lg flex flex-col items-center justify-center gap-3 sm:gap-4 text-white p-4 py-10 sm:py-4 min-w-0 [overflow-wrap:anywhere]"
             style={{
               backfaceVisibility: "hidden",
               background: "#1B3718",
@@ -188,14 +188,14 @@ const DetailsCard: React.FC<DetailsCardProps> = ({
                 </div>
               )}
             </InAppButton>
-            <div className="absolute bottom-10 opacity-70 text-[#FEE685B2] font-[500] text-[16px]">
+            <div className="mt-2 sm:absolute sm:bottom-10 opacity-70 text-[#FEE685B2] font-[500] text-[16px]">
               Tap to flip back
             </div>
           </div>
 
           {/* BACK */}
           <div
-            className="absolute shadow-lg inset-0 flex flex-col items-center justify-center gap-4 px-4"
+            className="relative col-start-1 row-start-1 sm:absolute sm:inset-0 shadow-lg flex flex-col items-center justify-center gap-3 sm:gap-4 px-3 sm:px-4 py-10 sm:py-4 min-w-0 [overflow-wrap:anywhere]"
             style={{
               transform: "rotateY(180deg)",
               backfaceVisibility: "hidden",
@@ -228,10 +228,10 @@ const DetailsCard: React.FC<DetailsCardProps> = ({
             >
               <div className="text-[#FFFBEB]">YORUBA</div>
             </InAppButton>
-            <div className="text-[50px] text-[#7B3306] font-bold text-center">
+            <div className="text-[clamp(1.75rem,8vw,3.125rem)] sm:text-[50px] text-[#7B3306] font-bold text-center leading-[1.3] w-full">
               {yorubaWord}
             </div>
-            <div className="text-[20px] font-[600] leading-[47px] text-[#E3A261] text-center">
+            <div className="text-base sm:text-[20px] font-[600] leading-[1.5] sm:leading-[47px] text-[#E3A261] text-center">
               {tonal}
             </div>
             <div className="flex w-full bg-[#FFFFFF99] shadow-lg border-[#FEE68580] border-4 rounded-xl py-4 flex-col text-center">
