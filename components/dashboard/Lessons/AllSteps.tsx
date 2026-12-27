@@ -229,7 +229,7 @@ const AllSteps = () => {
                 (lessonProgressData: Record<string, any>, index: number) => (
                   <div
                     key={lessonProgressData?.id ?? index}
-                    className="relative w-full min-w-[280px] max-w-[320px] flex-1 basis-[280px]"
+                    className="relative w-full min-w-0 sm:min-w-[280px] max-w-[320px] flex-1 basis-[280px]"
                     style={{ maxWidth: "calc(20% - 1.6rem)" }}
                   >
                     {(() => {

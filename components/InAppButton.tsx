@@ -62,7 +62,7 @@ const InAppButton: React.FC<ButtonProps> = ({
   ${!disabled ? "hover:translate-y-0.5" : ""}
   ${!disabled ? "active:shadow-none" : ""}
   ${!disabled ? "active:translate-y-1" : ""}
-  transition-all font-[700] ${className}`}
+  transition-all max-w-full font-[700] ${className}`}
       onClick={onClick}
       style={{
         borderRadius,

@@ -13,7 +13,7 @@ interface InLessonListenWithOweProps {
 const InLessonListenWithOwe = ({ tone, title, description, onClose }: InLessonListenWithOweProps) => {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:px-4"
       style={{ fontFamily: "Lexend" }}
     >
       {/* Modal container */}
@@ -21,7 +21,7 @@ const InLessonListenWithOwe = ({ tone, title, description, onClose }: InLessonLi
         className="
           relative w-full
           max-w-md sm:max-w-lg md:max-w-xl
-          rounded-2xl overflow-hidden
+          rounded-2xl max-h-[calc(100vh-24px)] supports-[height:100dvh]:max-h-[calc(100dvh-24px)] overflow-y-auto overscroll-contain
         "
       >
         {/* Background image */}
@@ -44,7 +44,7 @@ const InLessonListenWithOwe = ({ tone, title, description, onClose }: InLessonLi
         </div>
 
         {/* Content */}
-        <div className="relative flex flex-col items-center gap-6 justify-center z-10 p-8 sm:p-10 text-white">
+        <div className="relative flex flex-col items-center gap-6 justify-center z-10 p-4 sm:p-10 text-white">
           <h3 className="text-3xl text-center sm:text-5xl font-bold mb-2 text-[#FFDAB6]">
             {title}
           </h3>

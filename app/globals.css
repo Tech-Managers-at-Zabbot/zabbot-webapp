@@ -37,6 +37,20 @@
   /* background-color: "red" !important; */
 }
 
+@media (max-width: 639px) {
+  .custom-alerts {
+    margin: 0 !important;
+    position: fixed !important;
+    top: max(12px, env(safe-area-inset-top)) !important;
+    left: 12px !important;
+    right: 12px !important;
+    max-width: calc(100vw - 24px) !important;
+    overflow-wrap: anywhere;
+    pointer-events: none;
+  }
+  .custom-alerts > * { pointer-events: auto; }
+}
+
 body {
   background: var(--background);
   color: var(--foreground);

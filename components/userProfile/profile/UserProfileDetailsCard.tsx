@@ -37,14 +37,14 @@ const UserProfileDetailsComponent = () => {
 
         {/* User Info */}
         <section className="text-center sm:text-left">
-          <div className="flex flex-col items-center sm:items-start gap-3 sm:gap-4">
-            <h1 className="text-xl sm:text-2xl font-semibold leading-tight">
+          <div className="flex min-w-0 max-w-full flex-col items-center sm:items-start gap-3 sm:gap-4">
+            <h1 className="text-xl sm:text-2xl font-semibold leading-tight [overflow-wrap:anywhere] text-center sm:text-left">
 
               {userDataLoading ? "loading..." : `${userProfile?.data?.firstName} ${userProfile?.data?.lastName}`}
 
             </h1>
 
-            <div className="text-base sm:text-lg font-normal leading-snug">
+            <div className="text-base sm:text-lg font-normal leading-snug max-w-full [overflow-wrap:anywhere] text-center sm:text-left">
 
               <>{userDataLoading ? "loading..." : userProfile?.data?.email}</>
 

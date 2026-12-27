@@ -170,7 +170,7 @@ useEffect(() => {
                 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
             </Head>
-            <main className="flex flex-col bg-[#002557] relative p-5">
+            <main className="flex flex-col bg-[#002557] relative p-2 sm:p-5">
                 <section className="w-full bg-[#002557]">
                     <div className="flex">
                         {/* Left Pane */}
@@ -227,7 +227,7 @@ useEffect(() => {
                         </div>
 
                         {/* Right Pane */}
-                        <div className="flex-1 p-4 -ml-5">
+                        <div className="flex-1 min-w-0 p-0 sm:p-4 lg:-ml-5">
                             <div className='p-4 flex flex-col items-center justify-center'>
                                 <div style={{ position: 'relative', width: '190px', height: '190px' }}>
                                     <Image
@@ -239,18 +239,18 @@ useEffect(() => {
                                 </div>
                             </div>
 
-                            <div className="-mt-20 p-10 border-[6px] border-solid gradient-border border-r-8 ml-5 bg-[#00527849]">
-                                <div className='text-white' style={{
-                                    fontFamily: "Lexend", fontSize: "44px", fontWeight: 500, textAlign: "center"
+                            <div className="-mt-20 p-3 sm:p-6 lg:p-10 border-[6px] border-solid gradient-border border-r-8 lg:ml-5 min-w-0 bg-[#00527849]">
+                                <div className='text-white text-2xl sm:text-3xl lg:text-[44px]' style={{
+                                    fontFamily: "Lexend", fontWeight: 500, textAlign: "center"
                                 }}>Text to Speech in Yorùbá</div>
-                                <div className='text-[#F9C10F] mb-4' style={{
-                                    fontFamily: "Lexend", fontSize: "24px", fontWeight: 400, textAlign: "center"
+                                <div className='text-[#F9C10F] mb-4 text-base sm:text-xl lg:text-[24px]' style={{
+                                    fontFamily: "Lexend", fontWeight: 400, textAlign: "center"
                                 }}>Enter a phrase to hear it spoken - powered by AI.</div>
 
-                                <div className='flex flex-col lg:flex-row justify-between items-center' style={{
+                                <div className='flex flex-col xl:flex-row justify-between items-center gap-2 min-w-0' style={{
                                     fontFamily: "Lexend", justifyContent: "space-between",
                                 }}>
-                                    <div className='border-[#FFFFFF] border-1 rounded-md p-4 flex flex-row items-center'>
+                                    <div className='border-[#FFFFFF] border-1 rounded-md p-2 sm:p-4 flex flex-row items-center gap-2 w-full xl:w-auto xl:flex-1 min-w-0'>
                                         <Image
                                             src="/general/mini-keyboard.svg"
                                             alt="mini-keyboard"
@@ -263,7 +263,7 @@ useEffect(() => {
                                             value={inputText}
                                             onInput={(e) => setInputText((e.target as HTMLTextAreaElement).value)}
                                             placeholder="Enter Yorùbá text..."
-                                            className="w-full border rounded p-2 bg-white text-black"
+                                            className="flex-1 min-w-0 w-0 border rounded p-2 bg-white text-black text-base"
                                             style={{ alignContent: 'center' }}
                                             name="inputText"
                                         /></div>
@@ -271,20 +271,20 @@ useEffect(() => {
                                     <button
                                         onClick={handleToneMark}
                                         disabled={loading || !inputText.trim()}
-                                        className="bg-yellow-500 text-black px-4 py-2 rounded hover:bg-yellow-600 m-2" style={{ height: '46px', alignSelf: 'center' }}
+                                        className="bg-yellow-500 text-black px-4 py-2 rounded hover:bg-yellow-600 m-2 shrink-0" style={{ height: '46px', alignSelf: 'center' }}
                                     >
                                         {'Add Tone Marks >>'}
                                     </button>
 
-                                    <div className='border-1 border-[#84D8FF] rounded-md p-4'><div className='text-black bg-[#E0E0E0] p-4 rounded-md align' style={{ alignContent: 'center' }}>{diacriticText}</div></div>
+                                    <div className='border-1 border-[#84D8FF] rounded-md p-2 sm:p-4 w-full xl:w-auto xl:flex-1 min-w-0 [overflow-wrap:anywhere]'><div className='text-black bg-[#E0E0E0] p-4 rounded-md align' style={{ alignContent: 'center' }}>{diacriticText}</div></div>
                                 </div>
-                                <div className='flex m-4 justify-center flex-col items-center'>
+                                <div className='flex m-2 sm:m-4 justify-center flex-col items-center max-w-full'>
                                     <Image
                                         src="/general/audio-wave.svg"
                                         alt="pwp-audio-wave"
                                         height={44}
                                         width={208}
-                                        className="inline-block mr-2"
+                                        className="inline-block mr-2 max-w-full h-auto"
                                         style={{ objectFit: 'contain', marginBottom: '10px' }}
                                     />
                                     <div className="text-white">
@@ -308,7 +308,7 @@ useEffect(() => {
                                         )}
                                     </div>
                                 </div>
-                                <div className='flex justify-between items-center mt-4 text-white'>
+                                <div className='flex flex-wrap gap-2 justify-between items-center mt-4 text-white'>
                                     <div>
                                         <label className="mr-2 font-medium text-white">Voice:</label>
                                         <select
