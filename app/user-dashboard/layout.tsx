@@ -7,9 +7,12 @@ import React, { useEffect, useState } from "react";
 import GetInTouch from "@/components/dashboard/GetInTouch";
 import { Alerts } from "next-alert";
 import { Providers } from "@/components/Providers";
+import { usePathname } from "next/navigation";
 
 const Layout = ({ children }: { children: React.ReactNode }) => {
   const [timeSunMoonLink, setTimeSunMoonLink] = useState<string | null>(null);
+  const pathname = usePathname();
+  const hideHomeMoon = pathname === "/user-dashboard" && timeSunMoonLink === "/userDashboard/moon.svg";
 
   useEffect(() => {
     const currentTime = new Date();
@@ -35,6 +38,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
             <UserDashboardNav />
             <main style={{ flex: 1 }} className="relative">
               <div className="relative">
+                {!hideHomeMoon && (
                 <section
                   className="
         absolute top-[80px] 
@@ -55,6 +59,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
                     />
                   )}
                 </section>
+                )}
                 {children}
               </div>
             </main>
