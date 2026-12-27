@@ -419,7 +419,7 @@ const UserSettings = () => {
               {recurringActive && changeNotice && !matchingOptions?.scheduled && <p role="status">{changeNotice}</p>}
               {changeError && <p role="alert">{changeError}</p>}
               {/* Payment Table */}
-              <div className="p-6 shadow-lg border border-[#FEF3C6] rounded-2xl bg-white flex flex-col gap-8">
+              <div className="min-w-0 p-6 shadow-lg border border-[#FEF3C6] rounded-2xl bg-white flex flex-col gap-8">
                 <div>
                   <h2 className="text-xl font-[400] text-[#101828]">
                     Payment History
@@ -437,8 +437,8 @@ const UserSettings = () => {
                   userPaymentHistory?.data?.allUserTransactions.length === 0 ? (
                   <div className="text-[#101828]">No payment History Yet</div>
                 ) : (
-                  <div className="w-full overflow-x-auto">
-                    <Table columns={columns} data={paymentHistory} />
+                  <div className="w-full min-w-0">
+                    <Table columns={columns} data={paymentHistory} horizontalScrollLabel="Payment History table" />
                   </div>
                 )}
               </div>
