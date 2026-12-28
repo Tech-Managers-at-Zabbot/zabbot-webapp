@@ -238,6 +238,9 @@ const ChatWithOre = () => {
 
                   {/* Mobile history controls remain available even with no saved chats. */}
                   <section aria-label="Chat history" className="mt-4 w-full min-w-0 lg:hidden">
+                    <p className="mb-3 text-center text-white" role="status" aria-live="polite">
+                      {usage ? <>Used {usage.used} out of {totalCalls}</> : loading ? "Loading daily usage..." : "Daily usage unavailable"}
+                    </p>
                     <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
                       <div className="relative min-w-0">
                         <FiSearch aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
