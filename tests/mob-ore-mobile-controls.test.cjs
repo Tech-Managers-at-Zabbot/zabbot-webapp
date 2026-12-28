@@ -14,9 +14,9 @@ test("MOB-ORE-01: mobile history controls are not conditional on saved chats", (
   assert.match(section, /type="search"[\s\S]*?aria-label="Search conversations"[\s\S]*?value=\{searchTerm\}[\s\S]*?onChange=\{\(e\) => setSearchTerm\(e.target.value\)\}/);
   assert.match(section, /onClick=\{handleNewChat\}[\s\S]*?disabled=\{newChatDisabled\}[\s\S]*?\+ New Chat/);
   assert.ok(section.indexOf("+ New Chat") < section.indexOf("{conversations.length > 0"));
-  assert.match(section, /searchTerm && conversations.length === 0/);
+  assert.match(section, /noSearchMatches &&/);
   assert.match(section, /No matching conversations/);
-  assert.match(section, /onClick=\{\(\) => setActiveId\(item.id\)\}/);
+  assert.match(section, /onClick=\{\(\) => handleSelectConversation\(item.id\)\}/);
   assert.match(section, /onRename=\{handleRename\}/);
   assert.match(section, /onDelete=\{handleDelete\}/);
   assert.match(page, /hidden lg:block w-1\/4 max-w-80/);
@@ -64,4 +64,42 @@ test("MOB-ORE-04: mobile usage counter mirrors live quota and remains outside hi
   const hook = read("hooks/useServerChat.ts");
   assert.match(hook, /used: result.used/);
   assert.match(hook, /limit: result.limit/);
+});
+
+test("MOB-ORE-05: both layouts show a shared empty search state and hide the conversation and composer", () => {
+  assert.match(page, /const isSearching = searchTerm.length > 0;/);
+  assert.match(page, /const noSearchMatches = isSearching && !loading && !error && conversations.length === 0;/);
+  assert.equal((page.match(/\{noSearchMatches && \(/g) || []).length, 2);
+  assert.equal((page.match(/No matching conversations\./g) || []).length, 2);
+  assert.match(page, /\{!isSearching && currentConversation.messages.length === 0 && \(/);
+  const chatContent = page.match(/\{!isSearching && \(\s*<>[\s\S]*?<\/>\s*\)\}\s*<\/main>/)?.[0];
+  assert.ok(chatContent, "shared conversation area is conditionally rendered at all screen widths");
+  assert.match(chatContent, /messages.map/);
+  assert.match(chatContent, /\{sending &&/);
+  assert.match(chatContent, /onClick=\{sendMessage\}/);
+  assert.match(chatContent, /value=\{inputValue\}/);
+  assert.match(page, /if \(isSearching\) return;/);
+  assert.equal((page.match(/onClick=\{\(\) => handleSelectConversation\(item.id\)\}/g)||[]).length, 2);
+});
+test("MOB-ORE-06: selecting a result opens it and clears search without deleting history", () => {
+  const handler = page.match(/const handleSelectConversation = \(id: string\) => \{[\s\S]*?\n  \};/)[0].replace("id: string", "id");
+  const calls = [];
+  const select = vm.runInNewContext(handler + "\nhandleSelectConversation", {
+    setActiveId: value => calls.push(["select", value]),
+    setSearchTerm: value => calls.push(["search", value]),
+  });
+  select("stored-chat-id");
+  assert.deepEqual(calls, [["select","stored-chat-id"],["search",""]]);
+  const isSearching = page.match(/const isSearching = ([^;]+);/)[1];
+  const noMatches = page.match(/const noSearchMatches = ([^;]+);/)[1];
+  for (const [searchTerm, loading, error, conversations, expectedSearch, expectedEmpty] of [
+    ["",false,null,[],false,false], ["boy",false,null,[],true,true],
+    ["boy",false,null,[{id:"a"}],true,false], ["boy",true,null,[],true,false],
+    ["boy",false,"error",[],true,false]
+  ]) {
+    const searching = vm.runInNewContext(isSearching,{searchTerm});
+    const empty = vm.runInNewContext(noMatches,{isSearching:searching,loading,error,conversations});
+    assert.equal(searching,expectedSearch);
+    assert.equal(empty,expectedEmpty);
+  }
 });
