@@ -250,8 +250,9 @@ test("LOC-02: listing headings use the existing language context and preserve re
   const yo = getCopy("yoruba");
   assert.equal(en.journeysTitle, "Journeys");
   assert.equal(en.stepsTitle, "Steps");
-  assert.equal(yo.journeysTitle, "Àwọn Ìrìn-àjò");
-  assert.equal(yo.stepsTitle, "Àwọn Ìgbésẹ̀");
+  assert.equal(yo.journeysTitle, "Ìrìn-àjò");
+  assert.equal(yo.stepsTitle, "Ìgbésẹ̀");
+  assert.equal(yo.journeyTagline, "Kọ́ Yorùbá tó nítumọ̀ — lẹ́ẹ̀kan kan");
   const homeYo = JSON.parse(read("public/data/languageData/yorubaDataSet/userDashboard.json"));
   assert.equal(yo.stepsTagline, homeYo.immersion_tagline);
   for (const key of ["journeysTitle", "stepsTitle", "journeyHub", "journeyTagline", "stepsTagline", "stepsSubtitle"]) {
