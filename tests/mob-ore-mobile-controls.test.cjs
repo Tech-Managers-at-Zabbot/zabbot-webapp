@@ -53,3 +53,15 @@ test("MOB-ORE-03: search uses existing case-insensitive server-history filtering
     assert.deepEqual(Array.from(filtered, c=>c.title), expected);
   }
 });
+
+test("MOB-ORE-04: mobile usage counter mirrors live quota and remains outside history conditions", () => {
+  assert.ok(section);
+  assert.match(section, /<p className="mb-3 text-center text-white" role="status" aria-live="polite">\s*\{usage \? <>Used \{usage.used\} out of \{totalCalls\}<\/> : loading \? "Loading daily usage\.\.\." : "Daily usage unavailable"\}/);
+  assert.ok(section.indexOf("Used {usage.used}") < section.indexOf('type="search"'));
+  assert.ok(section.indexOf("Used {usage.used}") < section.indexOf("{conversations.length > 0"));
+  assert.match(page, /const totalCalls = usage\?\.limit \?\? 30;/);
+  assert.match(page, /Used \{usage\?\.used \?\? 0\} out of \{totalCalls\}/);
+  const hook = read("hooks/useServerChat.ts");
+  assert.match(hook, /used: result.used/);
+  assert.match(hook, /limit: result.limit/);
+});
