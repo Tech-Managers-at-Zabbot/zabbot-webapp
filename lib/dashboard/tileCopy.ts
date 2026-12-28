@@ -21,10 +21,10 @@ const tileCopy = {
     bites: "Bites",
   },
   yoruba: {
-    journeysTitle: "Àwọn Ìrìn-àjò",
-    stepsTitle: "Àwọn Ìgbésẹ̀",
+    journeysTitle: "Ìrìn-àjò",
+    stepsTitle: "Ìgbésẹ̀",
     journeyHub: "Ibùdó Ìrìn-àjò",
-    journeyTagline: "Kíkọ́ Yorùbá tó nítumọ̀ — ìrìn-àjò kan lẹ́ẹ̀kan.",
+    journeyTagline: "Kọ́ Yorùbá tó nítumọ̀ — lẹ́ẹ̀kan kan",
     stepsTagline: "Kọ́ Èdè Yorùbá, díẹ̀ díẹ̀",
     stepsSubtitle: "Mú kí o mọ Yorùbá dáadáa nípasẹ̀ àṣà, ohùn àti ìṣẹ̀lẹ̀ ojoojúmọ́.",
     comingSoon: "Ó ń bọ̀ láìpẹ́",
