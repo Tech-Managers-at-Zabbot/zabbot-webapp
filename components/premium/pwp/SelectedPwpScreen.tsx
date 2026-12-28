@@ -235,10 +235,16 @@ const PwpTipScreen: React.FC<{ data: PronunciationProps }> = ({ data }) => {
                 </div>
 
                 {audioURL && (
-                    <div className='flex flex-col justify-center items-center gap-2'>
-                        <audio controls src={audioURL} className="mt-4 w-full max-w-sm" />
+                    <div className="mx-auto mt-4 flex w-full min-w-0 max-w-sm flex-col items-center gap-2 overflow-visible">
+                        {/* Reserve the full native control height on mobile Safari. */}
+                        <audio
+                            controls
+                            src={audioURL}
+                            aria-label="Play your recorded pronunciation"
+                            className="block h-16 min-h-16 w-full min-w-0 shrink-0"
+                        />
                         {wavDownloadUrl && (
-                            <a href={wavDownloadUrl} download={`para-recording-${randomSuffix}.wav`} className="text-white underline">Download WAV</a>
+                            <a href={wavDownloadUrl} download={`para-recording-${randomSuffix}.wav`} className="inline-flex min-h-11 items-center justify-center text-white underline">Download WAV</a>
                         )}
                     </div>
                 )}
