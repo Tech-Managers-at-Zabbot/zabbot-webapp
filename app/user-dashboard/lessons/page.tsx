@@ -72,48 +72,24 @@ const Lessons = () => {
           style={{ backgroundImage: `url(${cloudsUrl})` }}
         ></div>
         <div className="max-w-screen-2xl">
-          <div className="w-full">
-            <div className="flex absolute top-6 right-[5%] items-center z-[100] gap-20 flex-shrink-0">
-              {/* <div className="w-[70px] mt-1 flex">
-                <div className="h-[80px]">
-                  <Image
-                    src="/userDashboard/parrot-head.svg"
-                    alt="Centralized rounded parrot mascot"
-                    width={300}
-                    height={80}
-                    priority
-                    className="object-contain"
-                  />
-                </div>
-              </div> */}
-              <div className="font-bold text-[35px] leading-[100%]"
-              style={{color: theme === 'light' ? "#202124" : "#FFFFFF"}}
+          <header className="relative z-[100] mt-6 flex w-full min-w-0 items-center justify-between gap-3">
+            <div className="relative shrink-0 w-[clamp(112px,36vw,156px)] h-[46.91px]">
+              <Image
+                src={logoUrl}
+                alt="Zabbot blue Logo"
+                fill
+                priority
+                className="object-contain"
+              />
+            </div>
+            <div className="flex flex-1 min-w-0 items-center justify-end gap-3 lg:gap-20">
+              <h1 className="min-w-0 font-bold text-[clamp(1.375rem,7vw,2.1875rem)] leading-[110%] text-right [overflow-wrap:anywhere]"
+                style={{ color: theme === "light" ? "#202124" : "#FFFFFF" }}
               >
                 Journeys
-              </div>
-              <div className="hidden lg:flex">
-                <SettingsBreadcrumb isDark={theme === 'dark'} />
-              </div>
-            </div>
-          </div>
-          <header className="relative">
-            <div className="flex relative z-10 mt-6 justify-between text-[24px] font-semibold leading-[100%] text-[#162B6E]">
-              <div className="flex-shrink-0">
-                <div className="relative w-[156px] h-[46.91px]">
-                  <Image
-                    src={logoUrl}
-                    alt="Zabbot blue Logo"
-                    fill
-                    priority
-                    className="object-contain"
-                  />
-                </div>
-                {/* <span
-                  className="text-sm md:text-sm lg:text-2xl"
-                  style={{ color: theme === 'dark' ? "#D0F7F6" : "#202124" }}
-                >
-                  Journey Hub
-                </span> */}
+              </h1>
+              <div className="relative hidden lg:flex shrink-0">
+                <SettingsBreadcrumb isDark={theme === "dark"} />
               </div>
             </div>
           </header>
