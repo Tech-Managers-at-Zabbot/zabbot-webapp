@@ -215,3 +215,29 @@ test("MOB-02: suppress all time-of-day artwork on Home only, preserving other ro
   assert.match(layout, /setTimeSunMoonLink\("\/userDashboard\/morning-sun.svg"\)/);
   assert.match(layout, /setTimeSunMoonLink\("\/userDashboard\/afternoon-sun.svg"\)/);
 });
+
+test("MOB-03: Journeys header shares one responsive layout row and keeps the logo and title disjoint", () => {
+  const page = read("app/user-dashboard/lessons/page.tsx");
+  const header = page.match(/<header[\s\S]*?<\/header>/)?.[0];
+  assert.ok(header);
+  assert.match(header, /flex w-full min-w-0 items-center justify-between gap-3/);
+  assert.match(header, /shrink-0 w-\[clamp\(112px,36vw,156px\)\]/);
+  assert.match(header, /flex flex-1 min-w-0 items-center justify-end/);
+  assert.match(header, /text-\[clamp\(1\.375rem,7vw,2\.1875rem\)\]/);
+  assert.match(header, /\[overflow-wrap:anywhere\]/);
+  assert.match(header, /<Image[\s\S]*?src=\{logoUrl\}/);
+  assert.match(header, /<h1[\s\S]*?>\s*Journeys\s*<\/h1>/);
+  assert.match(header, /hidden lg:flex shrink-0/);
+  assert.doesNotMatch(page, /absolute top-6 right-\[5%\]/);
+  assert.match(page, /<AllCourses \/>/);
+  // The header uses 90% of viewport width with the existing 5% page gutters.
+  // At mobile widths the desktop settings control is hidden. The non-shrinking
+  // logo plus the gap always leaves a positive, bounded title cell.
+  for (const viewport of [320, 360, 375, 390, 414, 430, 768]) {
+    const available = viewport * .9;
+    const logo = Math.max(112, Math.min(viewport * .36, 156));
+    const titleSpace = available - logo - 12;
+    const fontSize = Math.max(22, Math.min(viewport * .07, 35));
+    assert.ok(titleSpace >= 5 * fontSize, `width ${viewport}: title cell ${titleSpace}`);
+  }
+});
