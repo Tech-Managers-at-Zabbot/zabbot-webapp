@@ -347,8 +347,6 @@ const ChatWithOre = () => {
                     )}
                 </div>
 
-                {isSearching && subscriptionRequired && error && <SubscriptionRequiredNotice message={error} />}
-
                 {/* Keep the selected chat in state; only hide its content during history search. */}
                 {!isSearching && (
                   <>
@@ -426,8 +424,13 @@ const ChatWithOre = () => {
                   </div>
                 )}
 
+                  </>
+                )}
+
                 {subscriptionRequired && error && <SubscriptionRequiredNotice message={error} />}
 
+                {!isSearching && (
+                  <>
                 {/* Input box */}
                 <div className={`flex items-center gap-2 p-2 sm:p-4 border rounded-lg mt-5 w-full min-w-0 ${
                   dailyLimitReached
