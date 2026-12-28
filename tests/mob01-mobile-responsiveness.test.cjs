@@ -198,3 +198,20 @@ test("MC-026A: home Journey card width is bounded by the actual carousel viewpor
     assert.ok(Math.min(300, available) <= available);
   }
 });
+
+test("MOB-02: suppress all time-of-day artwork on Home only, preserving other routes", () => {
+  const layout = read("app/user-dashboard/layout.tsx");
+  assert.match(layout, /const pathname = usePathname\(\)/);
+  assert.match(layout, /\{!hideHomeTimeArtwork && \(\s*<section/);
+  assert.match(layout, /\{timeSunMoonLink && \(/);
+  const predicate = layout.match(/const hideHomeTimeArtwork = ([^;]+);/);
+  assert.ok(predicate);
+  for (const route of ["/user-dashboard", "/user-dashboard/steps", "/user-dashboard/lessons"]) {
+    for (const image of [null, "/userDashboard/morning-sun.svg", "/userDashboard/afternoon-sun.svg", "/userDashboard/moon.svg"]) {
+      assert.equal(vm.runInNewContext(predicate[1], {pathname: route, timeSunMoonLink: image}),
+        route === "/user-dashboard");
+    }
+  }
+  assert.match(layout, /setTimeSunMoonLink\("\/userDashboard\/morning-sun.svg"\)/);
+  assert.match(layout, /setTimeSunMoonLink\("\/userDashboard\/afternoon-sun.svg"\)/);
+});
