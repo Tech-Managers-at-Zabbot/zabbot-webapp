@@ -12,6 +12,8 @@ import { useUser } from "@/contexts/UserContext";
 import { DashboardMetricCardSkeleton } from "@/components/skeletonLoaders/DashboardSkeletons";
 import { EmptyStateCard } from "@/components/general/EmptyState";
 import { useTheme } from "@/contexts/ThemeProvider";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { getTileCopy } from "@/lib/dashboard/tileCopy";
 import { useSubscriptionEntitlement } from "@/lib/subscription-gating/useSubscriptionEntitlement";
 import { resolveTileAccess } from "@/lib/subscription-gating/tileAccess";
 import { SubscriptionTileOverlay } from "@/lib/subscription-gating/SubscriptionTileOverlay";
@@ -24,6 +26,8 @@ const AllCourses = () => {
   const { userDetails } = useUser();
 
   const { theme } = useTheme();
+  const { currentLanguage } = useLanguage();
+  const copy = getTileCopy(currentLanguage);
   const { state: entitlementState } = useSubscriptionEntitlement();
 
 
@@ -222,13 +226,13 @@ const AllCourses = () => {
             className="font-semibold text-[18px] sm:text-[20px] lg:text-[24px] leading-tight"
             style={{ color: theme === "dark" ? "#FFFFFF" : "#162B6E" }}
           >
-            Journey Hub
+            {copy.journeyHub}
           </h3>
           <span
             className="font-semibold text-[12px] sm:text-[13px] lg:text-[15px] leading-tight mt-1"
             style={{ color: theme === "dark" ? "#ACDBFF" : "#207EC5" }}
           >
-            Meaningful Yorùbá learning — one Journey at a time
+            {copy.journeyTagline}
           </span>
         </section>
 

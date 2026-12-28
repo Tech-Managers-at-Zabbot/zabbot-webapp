@@ -200,6 +200,8 @@ test("B01-B04 all five shared cards use bounded image sizes and retain navigatio
   const calls = [], routes = [];
   const props = { data: { id: "id", courseId: "c", title: "Test", thumbnailImage: cloud, lessonImg: cloud, isActive: true }, courseId: "c", lessonId: "id", imagePath: cloud, importantImage: true };
   const sizes = { progress: "progress", journeyCarousel: "journeyCarousel", grid: "grid", journeySteps: "journeySteps" };
+  const tileCopy = loadTS("lib/dashboard/tileCopy.ts");
+  let language = "english";
   const cards = loadTS("components/dashboard/UserLessonDataComponent.tsx", {
     react: {}, "react/jsx-runtime": jsxRuntime, "@mui/material": { LinearProgress: "progress" },
     "react-icons/tfi": { TfiArrowCircleLeft: "left", TfiArrowCircleRight: "right" },
@@ -208,6 +210,8 @@ test("B01-B04 all five shared cards use bounded image sizes and retain navigatio
     "next/navigation": { useRouter: () => ({ push: value => routes.push(value) }) },
     "@/contexts/LoadingProvider": { useLoading: () => ({ setLoading: value => calls.push(value) }) },
     "@/contexts/ThemeProvider": { useTheme: () => ({ theme: "light" }) },
+    "@/contexts/LanguageContext": { useLanguage: () => ({ currentLanguage: language }) },
+    "@/lib/dashboard/tileCopy": tileCopy,
   });
   const expected = [
     ["LessonProgressCard", "progress", "/lesson/c/id/learn-intro", true],
@@ -229,6 +233,15 @@ test("B01-B04 all five shared cards use bounded image sizes and retain navigatio
     assert.equal(Boolean(img.props.carousel), carousel);
     assert.equal(Boolean(img.props.important), carousel);
     assert.equal(img.props.src, cloud);
+    const labels = name === "LessonsCard" || name === "CoursesCard" ? ["step", "ìgbésẹ̀"] : ["Bite", "ìpín ẹ̀kọ́"];
+    const localizedProps = { ...props, data: { ...props.data, estimatedDuration: 10, totalLessons: 1, totalContents: 1 } };
+    for (const [languageChoice, min, unit] of [["english", "min", labels[0]], ["yoruba", "ìṣẹ́jú", labels[1]], ["english", "min", labels[0]]]) {
+      language = languageChoice;
+      const tree = JSON.stringify(cards[name](localizedProps));
+      assert.ok(tree.includes(min));
+      assert.ok(tree.includes(unit));
+      assert.ok(tree.includes("Test")); // existing curriculum title is not translated
+    }
   }
 });
 test("B01 first image only is marked important in carousel maps; access and order stay intact", () => {
@@ -274,4 +287,40 @@ test("B07 optimized 4x Home/Steps artwork retains original SVG dimensions and PN
     assert.equal(png.readUInt32BE(20), 180);
     assert.ok(svg.length < 50000, file);
   }
+});
+
+test("LOC-01: overlay switches EN/YO/EN, preserves exact approved copy, and never changes access behavior", () => {
+  const tileCopy = loadTS("lib/dashboard/tileCopy.ts");
+  let language = "english";
+  const { SubscriptionTileOverlay: Overlay } = loadTS("lib/subscription-gating/SubscriptionTileOverlay.tsx", {
+    react: {}, "react/jsx-runtime": jsxRuntime, "next/link": def("link"),
+    "@/contexts/LanguageContext": { useLanguage: () => ({ currentLanguage: language }) },
+    "@/lib/dashboard/tileCopy": tileCopy,
+  });
+  for (const lang of ["english", "yoruba", "english"]) {
+    language = lang;
+    const copy = tileCopy.getTileCopy(lang);
+    assert.equal(Overlay({ state: "accessible" }), null);
+    const inactive = Overlay({ state: "admin_inactive" });
+    const inactiveText = JSON.stringify(inactive);
+    assert.ok(inactiveText.includes(copy.comingSoon));
+    assert.ok(inactiveText.includes(copy.notAvailable));
+    assert.equal(all(inactive, n => n.type === "link").length, 0);
+    const locked = Overlay({ state: "subscription_required" });
+    const lockedText = JSON.stringify(locked);
+    for (const text of [copy.unlock, copy.trial, copy.viewPlans]) assert.ok(lockedText.includes(text));
+    const [link] = all(locked, n => n.type === "link");
+    assert.equal(link.props.href, "/#pricing");
+    let stopped = false;
+    link.props.onClick({ stopPropagation: () => { stopped = true; } });
+    assert.equal(stopped, true);
+    assert.equal(all(Overlay({ state: "loading" }), n => n.type === "link").length, 0);
+    assert.equal(all(Overlay({ state: "unavailable" }), n => n.type === "link").length, 0);
+  }
+  assert.equal(tileCopy.getTileCopy("yoruba").notAvailable, "Ẹ̀kọ́ yìí kò tíì wa nílẹ̀");
+  assert.equal(tileCopy.getTileCopy("yoruba").comingSoon, "Ó ń bọ̀ láìpẹ́");
+  assert.equal(tileCopy.getTileCopy("yoruba").unlock, "Ṣí sílẹ̀ pẹ̀lú Zabbot");
+  assert.equal(tileCopy.getTileCopy("yoruba").trial, "Bẹ̀rẹ̀ ìdánwò ọ̀fẹ́ ọlọ́jọ́ méje tàbí ṣe ìforúkọsílẹ̀.");
+  assert.equal(tileCopy.getTileCopy("yoruba").viewPlans, "Wo àwọn ètò ìforúkọsílẹ̀");
+  assert.deepEqual(tileCopy.getTileCopy("french"), tileCopy.getTileCopy("english"));
 });
