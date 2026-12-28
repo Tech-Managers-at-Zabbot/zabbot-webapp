@@ -12,6 +12,8 @@ import { useUser } from "@/contexts/UserContext";
 import { DashboardMetricCardSkeleton } from "@/components/skeletonLoaders/DashboardSkeletons";
 import { EmptyStateCard } from "@/components/general/EmptyState";
 import { useTheme } from "@/contexts/ThemeProvider";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { getTileCopy } from "@/lib/dashboard/tileCopy";
 import { useSubscriptionEntitlement } from "@/lib/subscription-gating/useSubscriptionEntitlement";
 import { resolveTileAccess } from "@/lib/subscription-gating/tileAccess";
 import { SubscriptionTileOverlay } from "@/lib/subscription-gating/SubscriptionTileOverlay";
@@ -27,6 +29,8 @@ const AllSteps = () => {
   const { userDetails } = useUser();
 
   const { theme } = useTheme();
+  const { currentLanguage } = useLanguage();
+  const copy = getTileCopy(currentLanguage);
   const { state: entitlementState } = useSubscriptionEntitlement();
 
 
@@ -134,13 +138,13 @@ const AllSteps = () => {
             className="font-semibold text-[16px] sm:text-[20px] lg:text-[24pxpx] leading-tight mt-1"
             style={{ color: theme === "dark" ? "white" : "#162B6E" }}
           >
-            Immersing you in Yorùbá, one step at a time
+            {copy.stepsTagline}
           </span>
           <span
             className="text-[15px] leading-[100%] font-semibold"
             style={{ color: "#207EC5" }}
           >
-            Building fluency through culture, sound, and eẹeryday moments.
+            {copy.stepsSubtitle}
           </span>
         </section>
 

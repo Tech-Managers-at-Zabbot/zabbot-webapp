@@ -198,3 +198,87 @@ test("MC-026A: home Journey card width is bounded by the actual carousel viewpor
     assert.ok(Math.min(300, available) <= available);
   }
 });
+
+test("MOB-02/MOB-04: suppress time-of-day artwork on Home, Journeys and Steps only", () => {
+  const layout = read("app/user-dashboard/layout.tsx");
+  assert.match(layout, /const pathname = usePathname\(\)/);
+  assert.match(layout, /\{!hideTimeArtwork && \(\s*<section/);
+  assert.match(layout, /\{timeSunMoonLink && \(/);
+  const predicate = layout.match(/const hideTimeArtwork = ([^;]+);/);
+  assert.ok(predicate);
+  const excludedRoutes = ["/user-dashboard", "/user-dashboard/steps", "/user-dashboard/lessons"];
+  for (const route of [...excludedRoutes, "/user-dashboard/other", "/user-dashboard/lessons/example"]) {
+    for (const image of [null, "/userDashboard/morning-sun.svg", "/userDashboard/afternoon-sun.svg", "/userDashboard/moon.svg"]) {
+      assert.equal(vm.runInNewContext(predicate[1], {pathname: route, timeSunMoonLink: image}),
+        excludedRoutes.includes(route));
+    }
+  }
+  assert.match(layout, /setTimeSunMoonLink\("\/userDashboard\/morning-sun.svg"\)/);
+  assert.match(layout, /setTimeSunMoonLink\("\/userDashboard\/afternoon-sun.svg"\)/);
+});
+
+test("MOB-03: Journeys header shares one responsive layout row and keeps the logo and title disjoint", () => {
+  const page = read("app/user-dashboard/lessons/page.tsx");
+  const header = page.match(/<header[\s\S]*?<\/header>/)?.[0];
+  assert.ok(header);
+  assert.match(header, /flex w-full min-w-0 items-center justify-between gap-3/);
+  assert.match(header, /shrink-0 w-\[clamp\(112px,36vw,156px\)\]/);
+  assert.match(header, /flex flex-1 min-w-0 items-center justify-end/);
+  assert.match(header, /text-\[clamp\(1\.375rem,7vw,2\.1875rem\)\]/);
+  assert.match(header, /\[overflow-wrap:anywhere\]/);
+  assert.match(header, /<Image[\s\S]*?src=\{logoUrl\}/);
+  assert.match(header, /<h1[\s\S]*?>\s*\{copy\.journeysTitle\}\s*<\/h1>/);
+  assert.match(header, /hidden lg:flex shrink-0/);
+  assert.doesNotMatch(page, /absolute top-6 right-\[5%\]/);
+  assert.match(page, /<AllCourses \/>/);
+  // The header uses 90% of viewport width with the existing 5% page gutters.
+  // At mobile widths the desktop settings control is hidden. The non-shrinking
+  // logo plus the gap always leaves a positive, bounded title cell.
+  for (const viewport of [320, 360, 375, 390, 414, 430, 768]) {
+    const available = viewport * .9;
+    const logo = Math.max(112, Math.min(viewport * .36, 156));
+    const titleSpace = available - logo - 12;
+    const fontSize = Math.max(22, Math.min(viewport * .07, 35));
+    assert.ok(titleSpace >= 5 * fontSize, `width ${viewport}: title cell ${titleSpace}`);
+  }
+});
+
+test("LOC-02: listing headings use the existing language context and preserve responsive Steps header", () => {
+  const copySource = read("lib/dashboard/tileCopy.ts");
+  const getCopy = vm.runInNewContext(copySource.replace("export function getTileCopy(language: string)", "function getTileCopy(language)") + "\ngetTileCopy");
+  const en = getCopy("english");
+  const yo = getCopy("yoruba");
+  assert.equal(en.journeysTitle, "Journeys");
+  assert.equal(en.stepsTitle, "Steps");
+  assert.equal(yo.journeysTitle, "Ìrìn-àjò");
+  assert.equal(yo.stepsTitle, "Ìgbésẹ̀");
+  assert.equal(yo.journeyTagline, "Kọ́ Yorùbá tó nítumọ̀ — lẹ́ẹ̀kan kan");
+  const homeYo = JSON.parse(read("public/data/languageData/yorubaDataSet/userDashboard.json"));
+  assert.equal(yo.stepsTagline, homeYo.immersion_tagline);
+  for (const key of ["journeysTitle", "stepsTitle", "journeyHub", "journeyTagline", "stepsTagline", "stepsSubtitle"]) {
+    assert.ok(yo[key] && en[key] && yo[key] !== en[key], key);
+    assert.equal(getCopy("english")[key], en[key]);
+    assert.equal(getCopy("french")[key], en[key]);
+  }
+  for (const [file, keys] of [
+    ["app/user-dashboard/lessons/page.tsx", ["journeysTitle"]],
+    ["app/user-dashboard/steps/page.tsx", ["stepsTitle"]],
+    ["components/dashboard/Lessons/AllCourses.tsx", ["journeyHub", "journeyTagline"]],
+    ["components/dashboard/Lessons/AllSteps.tsx", ["stepsTagline", "stepsSubtitle"]],
+  ]) {
+    const source = read(file);
+    assert.match(source, /const \{ currentLanguage \} = useLanguage\(\)/);
+    assert.match(source, /const copy = getTileCopy\(currentLanguage\)/);
+    for (const key of keys) assert.ok(source.includes("{copy." + key + "}"), file + ": " + key);
+  }
+  const steps = read("app/user-dashboard/steps/page.tsx");
+  const header = steps.match(/<header[\s\S]*?<\/header>/)?.[0];
+  assert.ok(header);
+  assert.ok(header.includes("flex w-full min-w-0 items-center justify-between gap-3"));
+  assert.ok(header.includes("shrink-0 w-[clamp(112px,36vw,156px)]"));
+  assert.ok(header.includes("flex flex-1 min-w-0 items-center justify-end"));
+  assert.ok(header.includes("[overflow-wrap:anywhere]"));
+  assert.ok(header.includes("z-[200]"));
+  assert.ok(header.includes("z-[201] hidden lg:flex shrink-0 pointer-events-auto"));
+  assert.doesNotMatch(steps, /absolute top-6 right-\[5%\]/);
+});

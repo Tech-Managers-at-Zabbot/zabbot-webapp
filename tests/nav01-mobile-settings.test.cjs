@@ -175,3 +175,34 @@ test("re-selecting the default Settings route closes the drawer without a stuck 
   assert.deepEqual(m.loads, []);
   assert.equal(m.menu(m.render()), undefined);
 });
+
+test("NAV-03: primary mobile drawer and backdrop stack above Home, Journeys and Steps page headers", () => {
+  for (const pathname of ["/user-dashboard", "/user-dashboard/lessons", "/user-dashboard/steps"]) {
+    const m = mount({ pathname });
+    const closed = m.render();
+    assert.match(closed.props.className, /(?:^| )z-50(?: |$)/);
+    assert.doesNotMatch(closed.props.className, /(?:^| )z-\[300\](?: |$)/);
+    m.open();
+    const opened = m.render();
+    // Elevate the navbar's ancestor stacking context, not only its drawer.
+    assert.match(opened.props.className, /(?:^| )z-\[300\] lg:z-50(?: |$)/);
+    assert.match(opened.props.className, /has-\[\[data-premium-open=true\]\]:z-\[300\]/);
+    const drawer = m.menu(opened);
+    assert.match(drawer.props.className, /bg-\[#162B6E\]/);
+    assert.match(drawer.props.className, /\bz-50\b/);
+    const [backdrop] = all(opened, n => n.type === "div" && n.props?.className?.includes("fixed inset-0 bg-black/50"));
+    assert.ok(backdrop);
+    assert.match(backdrop.props.className, /\bz-40\b/);
+    for (const page of ["app/user-dashboard/page.tsx", "app/user-dashboard/lessons/page.tsx", "app/user-dashboard/steps/page.tsx"]) {
+      const pageSource = fs.readFileSync(path.join(root, page), "utf8");
+      const levels = [...pageSource.matchAll(/(?:^|\s)z-\[(\d+)\]/g)].map(m => +m[1]);
+      assert.ok(levels.every(z => z < 300), page);
+    }
+    backdrop.props.onClick();
+    const dismissed = m.render();
+    assert.equal(m.menu(dismissed), undefined);
+    assert.match(dismissed.props.className, /(?:^| )z-50(?: |$)/);
+    assert.doesNotMatch(dismissed.props.className, /(?:^| )z-\[300\](?: |$)/);
+    assert.deepEqual(m.routes, []);
+  }
+});
