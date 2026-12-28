@@ -12,7 +12,7 @@ import { usePathname } from "next/navigation";
 const Layout = ({ children }: { children: React.ReactNode }) => {
   const [timeSunMoonLink, setTimeSunMoonLink] = useState<string | null>(null);
   const pathname = usePathname();
-  const hideHomeTimeArtwork = pathname === "/user-dashboard";
+  const hideTimeArtwork = pathname === "/user-dashboard" || pathname === "/user-dashboard/lessons" || pathname === "/user-dashboard/steps";
 
   useEffect(() => {
     const currentTime = new Date();
@@ -38,7 +38,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
             <UserDashboardNav />
             <main style={{ flex: 1 }} className="relative">
               <div className="relative">
-                {!hideHomeTimeArtwork && (
+                {!hideTimeArtwork && (
                 <section
                   className="
         absolute top-[80px] 
