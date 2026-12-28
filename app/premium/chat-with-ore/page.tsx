@@ -72,6 +72,13 @@ const ChatWithOre = () => {
   const [chatBusy, setChatBusy] = useState(false);
   const [creatingChat, setCreatingChat] = useState(false);
   const currentConversation = { messages };
+  const isSearching = searchTerm.length > 0;
+  const noSearchMatches = isSearching && !loading && !error && conversations.length === 0;
+
+  const handleSelectConversation = (id: string) => {
+    setActiveId(id);
+    setSearchTerm("");
+  };
   const callsRemaining = usage?.remaining ?? 0;
   const totalCalls = usage?.limit ?? 30;
   const dailyLimitReached = usage?.remaining === 0;
@@ -114,6 +121,7 @@ const ChatWithOre = () => {
   const sendMessage = async () => {
     const message = inputValue.trim();
     if (!message || chatBusy || sending || loading || creatingChat) return;
+    if (isSearching) return;
     if (subscriptionRequired) return; // The inline notice already explains the denial.
     if (!canMakeCall) {
       addAlert(
@@ -178,7 +186,8 @@ const ChatWithOre = () => {
                 <div className="relative">
                   <FiSearch className="absolute left-3 top-3 text-gray-400" />
                   <input
-                    type="text"
+                    type="search"
+                    aria-label="Search conversations"
                     placeholder="Search"
                     className="w-auto pl-10 pr-4 py-2 border rounded-lg text-white"
                     value={searchTerm}
@@ -198,11 +207,14 @@ const ChatWithOre = () => {
               <hr className="my-5" />
 
               <div className="h-[calc(100vh-200px)] overflow-y-auto text-white no-scrollbar">
+                {noSearchMatches && (
+                  <p className="mt-3 text-sm text-white" role="status">No matching conversations.</p>
+                )}
                 {conversations.map((item) => (
                   <div
                     key={item.id}
                     className="cursor-pointer"
-                    onClick={() => setActiveId(item.id)}
+                    onClick={() => handleSelectConversation(item.id)}
                   >
                     <ConversationCard
                       id={item.id}
@@ -262,7 +274,7 @@ const ChatWithOre = () => {
                         + New Chat
                       </button>
                     </div>
-                    {!loading && !error && searchTerm && conversations.length === 0 && (
+                    {noSearchMatches && (
                       <p className="mt-3 text-sm text-white" role="status">No matching conversations.</p>
                     )}
                     {conversations.length > 0 && (
@@ -271,7 +283,7 @@ const ChatWithOre = () => {
                           <div
                             key={item.id}
                             className="cursor-pointer"
-                            onClick={() => setActiveId(item.id)}
+                            onClick={() => handleSelectConversation(item.id)}
                           >
                             <ConversationCard
                               id={item.id}
@@ -294,8 +306,7 @@ const ChatWithOre = () => {
                   {loading && <p className="text-white mt-4">Loading your saved conversations...</p>}
 
                   {/* Cards */}
-                  {!currentConversation ||
-                    (currentConversation.messages.length === 0 && (
+                  {!isSearching && currentConversation.messages.length === 0 && (
                       <div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-1 mt-5">
                           {randomProverbs.map((proverb, index) => (
@@ -333,9 +344,14 @@ const ChatWithOre = () => {
                           ))}
                         </div>
                       </div>
-                    ))}
+                    )}
                 </div>
 
+                {isSearching && subscriptionRequired && error && <SubscriptionRequiredNotice message={error} />}
+
+                {/* Keep the selected chat in state; only hide its content during history search. */}
+                {!isSearching && (
+                  <>
                 <div className="flex-1 min-w-0 p-1 sm:p-4 space-y-4">
                   {messages.map((msg: any, idx: any) => (
                     <div
@@ -505,6 +521,8 @@ const ChatWithOre = () => {
                   >
                     <strong>Ọ̀rẹ: </strong> {response}
                   </div>
+                )}
+                  </>
                 )}
               </main>
             </div>
