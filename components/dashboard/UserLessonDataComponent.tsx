@@ -8,6 +8,8 @@ import { TfiArrowCircleRight } from "react-icons/tfi";
 import { useRouter } from "next/navigation";
 import { useLoading } from "@/contexts/LoadingProvider";
 import { useTheme } from "@/contexts/ThemeProvider";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { getTileCopy } from "@/lib/dashboard/tileCopy";
 // import { TfiArrowCircleRight } from "react-icons/tfi";
 import { IoIosArrowDroprightCircle } from "react-icons/io";
 import InAppButton from "../InAppButton";
@@ -28,6 +30,8 @@ export const LessonProgressCard = ({
   importantImage?: boolean;
 }) => {
   const router = useRouter();
+  const { currentLanguage } = useLanguage();
+  const copy = getTileCopy(currentLanguage);
 
   const { setLoading } = useLoading();
 
@@ -92,8 +96,8 @@ export const LessonProgressCard = ({
 
         <div className="flex flex-col gap-[4px]">
           <div className="font-medium text-[11px] sm:text-[12px] flex flex-wrap gap-x-2 justify-between leading-[145%] text-[#1D2739]">
-            <span>{data?.estimatedDuration} min</span>
-            <span>{data?.totalContents} {data?.totalContents === 1 ? "Bite" : "Bites"}</span>
+            <span>{data?.estimatedDuration} {copy.minute}</span>
+            <span>{data?.totalContents} {data?.totalContents === 1 ? copy.bite : copy.bites}</span>
           </div>
           <div className="w-full">
             <LinearProgress
@@ -125,6 +129,8 @@ export const CoursesCard = ({
   isClickable?: boolean;
 }) => {
   const router = useRouter();
+  const { currentLanguage } = useLanguage();
+  const copy = getTileCopy(currentLanguage);
   const { setLoading } = useLoading();
 
   const { theme } = useTheme();
@@ -214,9 +220,9 @@ export const CoursesCard = ({
             className="font-medium text-[11px] sm:text-[12px] flex flex-wrap gap-x-2 justify-between leading-[145%]"
             style={{ color: theme === "dark" ? "#7AACD3" : "#333333" }}
           >
-            <span>{data?.estimatedDuration} min</span>
+            <span>{data?.estimatedDuration} {copy.minute}</span>
             <span>
-              {data?.totalLessons} {data?.totalLessons === 1 ? "step" : "steps"}
+              {data?.totalLessons} {data?.totalLessons === 1 ? copy.step : copy.steps}
             </span>
           </div>
         </div>
@@ -235,6 +241,8 @@ export const LessonsCard = ({
   importantImage?: boolean;
 }) => {
   const router = useRouter();
+  const { currentLanguage } = useLanguage();
+  const copy = getTileCopy(currentLanguage);
   const { setLoading } = useLoading();
 
   return (
@@ -275,9 +283,9 @@ export const LessonsCard = ({
 
         <div className="flex flex-col gap-[4px]">
           <div className="font-medium text-[11px] sm:text-[12px] flex flex-wrap gap-x-2 justify-between leading-[145%] text-[#1D2739]">
-            <span>{data?.estimatedDuration} min</span>
+            <span>{data?.estimatedDuration} {copy.minute}</span>
             <span>
-              {data?.totalLessons} {data?.totalLessons === 1 ? "step" : "steps"}
+              {data?.totalLessons} {data?.totalLessons === 1 ? copy.step : copy.steps}
             </span>
           </div>
         </div>
@@ -294,6 +302,8 @@ export const LessonsCard2 = ({
   isClickable?: boolean;
 }) => {
   const router = useRouter();
+  const { currentLanguage } = useLanguage();
+  const copy = getTileCopy(currentLanguage);
   const { setLoading } = useLoading();
   const { theme } = useTheme();
 
@@ -339,10 +349,10 @@ export const LessonsCard2 = ({
             className="font-medium text-[11px] sm:text-[12px] flex flex-wrap gap-x-2 justify-between leading-[145%] text-[#1D2739]"
             style={{ color: theme === "dark" ? "#7AACD3" : "#333333" }}
           >
-            <span>{data?.estimatedDuration} min</span>
+            <span>{data?.estimatedDuration} {copy.minute}</span>
             <span>
               {data?.totalContents}{" "}
-              {data?.totalContents === 1 ? "Bite" : "Bites"}
+              {data?.totalContents === 1 ? copy.bite : copy.bites}
             </span>
           </div>
         </div>
@@ -359,6 +369,8 @@ export const StepsCard = ({
   isClickable?: boolean;
 }) => {
   const router = useRouter();
+  const { currentLanguage } = useLanguage();
+  const copy = getTileCopy(currentLanguage);
   const { setLoading } = useLoading();
 
   const { theme } = useTheme();
@@ -448,10 +460,10 @@ export const StepsCard = ({
             className="font-medium text-[11px] sm:text-[12px] flex flex-wrap gap-x-2 justify-between leading-[145%]"
             style={{ color: theme === "dark" ? "#7AACD3" : "#333333" }}
           >
-            <span>{data?.estimatedDuration} min</span>
+            <span>{data?.estimatedDuration} {copy.minute}</span>
             <span>
               {data?.totalContents}{" "}
-              {data?.totalContents === 1 ? "Bite" : "Bites"}
+              {data?.totalContents === 1 ? copy.bite : copy.bites}
             </span>
           </div>
         </div>
