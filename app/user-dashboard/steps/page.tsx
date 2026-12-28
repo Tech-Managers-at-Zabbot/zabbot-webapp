@@ -5,6 +5,8 @@ import Head from "next/head";
 import Image from "next/image";
 import SettingsBreadcrumb from "@/components/dashboard/SettingsBreadcrumb";
 import { useTheme } from "@/contexts/ThemeProvider";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { getTileCopy } from "@/lib/dashboard/tileCopy";
 import AllSteps from "@/components/dashboard/Lessons/AllSteps";
 
 const Steps = () => {
@@ -15,6 +17,8 @@ const Steps = () => {
   const [cloudsUrl, setCloudsUrl] = useState("/userDashboard/light-clouds.svg");
 
   const { theme } = useTheme();
+  const { currentLanguage } = useLanguage();
+  const copy = getTileCopy(currentLanguage);
 
   const [logoUrl, setLogoUrl] = useState("/general/zabbot-logo-blue.svg");
 
@@ -51,7 +55,7 @@ const Steps = () => {
   return (
     <div className="">
       <Head>
-        <title>Steps Page</title>
+        <title>{copy.stepsTitle}</title>
         <meta
           name="description"
           content="Join users from all over the world and immerse yourself in language & culture"
@@ -71,48 +75,24 @@ const Steps = () => {
           style={{ backgroundImage: `url(${cloudsUrl})` }}
         ></div>
         <div className="max-w-screen-2xl">
-          <div className="w-full">
-            <div className="absolute top-6 right-[5%] z-[200] flex items-center gap-20 flex-shrink-0">
-              {/* <div className="w-[70px] mt-1 flex">
-                <div className="h-[80px]">
-                  <Image
-                    src="/userDashboard/parrot-head.svg"
-                    alt="Centralized rounded parrot mascot"
-                    width={300}
-                    height={80}
-                    priority
-                    className="object-contain"
-                  />
-                </div>
-              </div> */}
-              <div className="font-bold text-[35px] leading-[100%]"
-              style={{color: theme === 'light' ? "#202124" : "#FFFFFF"}}
-              >
-                Steps
-              </div>
-              <div className="relative z-[201] hidden lg:flex pointer-events-auto">
-                <SettingsBreadcrumb isDark={theme === 'dark'} />
-              </div>
+          <header className="relative z-[200] mt-6 flex w-full min-w-0 items-center justify-between gap-3">
+            <div className="relative shrink-0 w-[clamp(112px,36vw,156px)] h-[46.91px]">
+              <Image
+                src={logoUrl}
+                alt="Zabbot blue Logo"
+                fill
+                priority
+                className="object-contain"
+              />
             </div>
-          </div>
-          <header className="relative">
-            <div className="flex relative z-10 mt-6 justify-between text-[24px] font-semibold leading-[100%] text-[#162B6E]">
-              <div className="flex-shrink-0">
-                <div className="relative w-[156px] h-[46.91px]">
-                  <Image
-                    src={logoUrl}
-                    alt="Zabbot blue Logo"
-                    fill
-                    priority
-                    className="object-contain"
-                  />
-                </div>
-                {/* <span
-                  className="text-sm md:text-sm lg:text-2xl"
-                  style={{ color: theme === 'dark' ? "#D0F7F6" : "#202124" }}
-                >
-                  Journey Hub
-                </span> */}
+            <div className="flex flex-1 min-w-0 items-center justify-end gap-3 lg:gap-20">
+              <h1 className="min-w-0 font-bold text-[clamp(1.375rem,7vw,2.1875rem)] leading-[110%] text-right [overflow-wrap:anywhere]"
+                style={{ color: theme === "light" ? "#202124" : "#FFFFFF" }}
+              >
+                {copy.stepsTitle}
+              </h1>
+              <div className="relative z-[201] hidden lg:flex shrink-0 pointer-events-auto">
+                <SettingsBreadcrumb isDark={theme === "dark"} />
               </div>
             </div>
           </header>

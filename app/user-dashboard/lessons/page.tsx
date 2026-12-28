@@ -7,6 +7,8 @@ import UserLessons from "@/components/dashboard/UserLessons";
 import SettingsBreadcrumb from "@/components/dashboard/SettingsBreadcrumb";
 import AllCourses from "@/components/dashboard/Lessons/AllCourses";
 import { useTheme } from "@/contexts/ThemeProvider";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { getTileCopy } from "@/lib/dashboard/tileCopy";
 
 const Lessons = () => {
   const [greeting, setGreeting] = useState("Kàbọ̀");
@@ -16,6 +18,8 @@ const Lessons = () => {
   const [cloudsUrl, setCloudsUrl] = useState("/userDashboard/light-clouds.svg");
 
   const { theme } = useTheme();
+  const { currentLanguage } = useLanguage();
+  const copy = getTileCopy(currentLanguage);
 
   const [logoUrl, setLogoUrl] = useState("/general/zabbot-logo-blue.svg");
 
@@ -52,7 +56,7 @@ const Lessons = () => {
   return (
     <div className="">
       <Head>
-        <title>Lessons Page</title>
+        <title>{copy.journeysTitle}</title>
         <meta
           name="description"
           content="Join users from all over the world and immerse yourself in language & culture"
@@ -86,7 +90,7 @@ const Lessons = () => {
               <h1 className="min-w-0 font-bold text-[clamp(1.375rem,7vw,2.1875rem)] leading-[110%] text-right [overflow-wrap:anywhere]"
                 style={{ color: theme === "light" ? "#202124" : "#FFFFFF" }}
               >
-                Journeys
+                {copy.journeysTitle}
               </h1>
               <div className="relative hidden lg:flex shrink-0">
                 <SettingsBreadcrumb isDark={theme === "dark"} />
