@@ -70,18 +70,33 @@ const ChatWithOre = () => {
   } = useServerChat(userDetails?.id);
 
   const [chatBusy, setChatBusy] = useState(false);
+  const [creatingChat, setCreatingChat] = useState(false);
   const currentConversation = { messages };
+  const isSearching = searchTerm.length > 0;
+  const noSearchMatches = isSearching && !loading && !error && conversations.length === 0;
+
+  const handleSelectConversation = (id: string) => {
+    setActiveId(id);
+    setSearchTerm("");
+  };
   const callsRemaining = usage?.remaining ?? 0;
   const totalCalls = usage?.limit ?? 30;
   const dailyLimitReached = usage?.remaining === 0;
   const canMakeCall = Boolean(userDetails?.id) && !loading && !error && Boolean(usage) && callsRemaining > 0;
 
+  const newChatDisabled = !userDetails?.id || loading || sending || chatBusy || creatingChat;
+
   const handleNewChat = async () => {
+    if (newChatDisabled) return;
+    setCreatingChat(true);
     try {
       await start();
+      setSearchTerm("");
     } catch (cause) {
       console.error("Unable to create conversation", cause);
       addAlert("Error", "Unable to create a new chat. Please try again.", "error");
+    } finally {
+      setCreatingChat(false);
     }
   };
 
@@ -105,7 +120,8 @@ const ChatWithOre = () => {
 
   const sendMessage = async () => {
     const message = inputValue.trim();
-    if (!message || chatBusy || sending || loading) return;
+    if (!message || chatBusy || sending || loading || creatingChat) return;
+    if (isSearching) return;
     if (subscriptionRequired) return; // The inline notice already explains the denial.
     if (!canMakeCall) {
       addAlert(
@@ -170,7 +186,8 @@ const ChatWithOre = () => {
                 <div className="relative">
                   <FiSearch className="absolute left-3 top-3 text-gray-400" />
                   <input
-                    type="text"
+                    type="search"
+                    aria-label="Search conversations"
                     placeholder="Search"
                     className="w-auto pl-10 pr-4 py-2 border rounded-lg text-white"
                     value={searchTerm}
@@ -181,7 +198,8 @@ const ChatWithOre = () => {
 
               <button
                 onClick={handleNewChat}
-                className="w-full bg-blue-500 mb-5 mt-10 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded"
+                disabled={newChatDisabled}
+                className="w-full bg-blue-500 mb-5 mt-10 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded disabled:opacity-50"
               >
                 + New Chat
               </button>
@@ -189,11 +207,14 @@ const ChatWithOre = () => {
               <hr className="my-5" />
 
               <div className="h-[calc(100vh-200px)] overflow-y-auto text-white no-scrollbar">
+                {noSearchMatches && (
+                  <p className="mt-3 text-sm text-white" role="status">No matching conversations.</p>
+                )}
                 {conversations.map((item) => (
                   <div
                     key={item.id}
                     className="cursor-pointer"
-                    onClick={() => setActiveId(item.id)}
+                    onClick={() => handleSelectConversation(item.id)}
                   >
                     <ConversationCard
                       id={item.id}
@@ -215,7 +236,7 @@ const ChatWithOre = () => {
             >
               {/* Main Content */}
               <main className="flex-1 min-w-0 bg-[#04326B] p-3 sm:p-6 ">
-                <div className="flex flex-col items-center mt-20 w-full">
+                <div className="flex flex-col items-center mt-6 lg:mt-20 w-full">
                   <p className="text-white text-[28px] font-[500]">
                     Chat with Ọ̀rẹ́, Your Yorùbá AI Buddy
                   </p>
@@ -223,18 +244,46 @@ const ChatWithOre = () => {
                     Ask questions, practice phrases, get translations, explore
                     culture.
                   </p>
-                  <p className="text-yellow-500 mt-20 text-[26px] font-[400]">
+                  <p className="text-yellow-500 mt-6 lg:mt-20 text-[26px] font-[400]">
                     Instant answers. Bilingual always
                   </p>
 
-                  {conversations && conversations.length > 0 && (
-                    <div className="mx-auto w-full min-w-0 block lg:hidden">
+                  {/* Mobile history controls remain available even with no saved chats. */}
+                  <section aria-label="Chat history" className="mt-4 w-full min-w-0 lg:hidden">
+                    <p className="mb-3 text-center text-white" role="status" aria-live="polite">
+                      {usage ? <>Used {usage.used} out of {totalCalls}</> : loading ? "Loading daily usage..." : "Daily usage unavailable"}
+                    </p>
+                    <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+                      <div className="relative min-w-0">
+                        <FiSearch aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                        <input
+                          type="search"
+                          aria-label="Search conversations"
+                          placeholder="Search"
+                          className="block w-full min-w-0 min-h-11 rounded-lg border border-white/70 bg-transparent pl-10 pr-3 py-2 text-base text-white placeholder:text-gray-300"
+                          value={searchTerm}
+                          onChange={(e) => setSearchTerm(e.target.value)}
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleNewChat}
+                        disabled={newChatDisabled}
+                        className="min-h-11 w-full rounded-lg bg-blue-500 px-4 py-2 font-bold text-white hover:bg-blue-700 disabled:opacity-50"
+                      >
+                        + New Chat
+                      </button>
+                    </div>
+                    {noSearchMatches && (
+                      <p className="mt-3 text-sm text-white" role="status">No matching conversations.</p>
+                    )}
+                    {conversations.length > 0 && (
                       <div className="flex flex-row gap-4 overflow-x-auto scroll-smooth hide-scrollbar">
                         {conversations.map((item) => (
                           <div
                             key={item.id}
                             className="cursor-pointer"
-                            onClick={() => setActiveId(item.id)}
+                            onClick={() => handleSelectConversation(item.id)}
                           >
                             <ConversationCard
                               id={item.id}
@@ -246,8 +295,8 @@ const ChatWithOre = () => {
                           </div>
                         ))}
                       </div>
-                    </div>
-                  )}
+                    )}
+                  </section>
 
                   {error && !subscriptionRequired && (
                     <p className="text-red-300 mt-4" role="alert">
@@ -257,8 +306,7 @@ const ChatWithOre = () => {
                   {loading && <p className="text-white mt-4">Loading your saved conversations...</p>}
 
                   {/* Cards */}
-                  {!currentConversation ||
-                    (currentConversation.messages.length === 0 && (
+                  {!isSearching && currentConversation.messages.length === 0 && (
                       <div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-1 mt-5">
                           {randomProverbs.map((proverb, index) => (
@@ -296,9 +344,12 @@ const ChatWithOre = () => {
                           ))}
                         </div>
                       </div>
-                    ))}
+                    )}
                 </div>
 
+                {/* Keep the selected chat in state; only hide its content during history search. */}
+                {!isSearching && (
+                  <>
                 <div className="flex-1 min-w-0 p-1 sm:p-4 space-y-4">
                   {messages.map((msg: any, idx: any) => (
                     <div
@@ -373,8 +424,13 @@ const ChatWithOre = () => {
                   </div>
                 )}
 
+                  </>
+                )}
+
                 {subscriptionRequired && error && <SubscriptionRequiredNotice message={error} />}
 
+                {!isSearching && (
+                  <>
                 {/* Input box */}
                 <div className={`flex items-center gap-2 p-2 sm:p-4 border rounded-lg mt-5 w-full min-w-0 ${
                   dailyLimitReached
@@ -417,7 +473,7 @@ const ChatWithOre = () => {
                     placeholder={dailyLimitReached
                       ? "Daily limit reached"
                       : "Ask Ọ̀rẹ́…"}
-                    disabled={dailyLimitReached || loading || sending || chatBusy}
+                    disabled={dailyLimitReached || loading || sending || chatBusy || creatingChat}
                     aria-label="Ask Ọ̀rẹ́ in English or Yorùbá"
                     aria-describedby={dailyLimitReached ? "ore-daily-limit-notice" : "ore-input-help"}
                     className={`flex-1 min-w-0 w-0 px-2 sm:px-3 h-15 py-1 text-base rounded-lg focus:outline-none ${
@@ -441,7 +497,7 @@ const ChatWithOre = () => {
                     aria-label={dailyLimitReached ? "Daily chat message limit reached" : "Send message"}
                     title={dailyLimitReached ? "You can chat again after midnight UTC" : "Send message"}
                     onClick={sendMessage}
-                    disabled={loading || sending || chatBusy || !canMakeCall}
+                    disabled={loading || sending || chatBusy || creatingChat || !canMakeCall}
                   >
                     <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none">
                       <path d="M26.0704 6.01956C28.3929 5.78534 29.9038 8.4038 28.5391 10.2979L16.8516 26.5205C15.5293 28.3558 12.6721 27.8563 12.0498 25.6817L10.6114 20.6514C10.2874 19.5188 10.7328 18.3068 11.7129 17.6534L17.2217 13.9795L11.2862 16.9151C10.2303 17.437 8.95752 17.2158 8.13871 16.3692L4.50199 12.6075C2.92978 10.9812 3.92624 8.25878 6.1768 8.03128L26.0704 6.01956ZM12.5713 18.9414C12.1514 19.2214 11.96 19.7403 12.0987 20.2256L13.5381 25.2569C13.8051 26.1884 15.0291 26.4017 15.5957 25.6153L27.2842 9.39261C27.3716 9.27127 27.4277 9.14183 27.4629 9.01175L12.5713 18.9414ZM26.2256 7.5596L6.33207 9.57035C5.36751 9.66785 4.9404 10.8353 5.6143 11.5323L9.25102 15.294C9.60195 15.6567 10.1482 15.7511 10.6006 15.5274L26.6446 7.59378C26.5145 7.55943 26.3741 7.54463 26.2256 7.5596Z" fill="#FFF9FF" />
@@ -468,6 +524,8 @@ const ChatWithOre = () => {
                   >
                     <strong>Ọ̀rẹ: </strong> {response}
                   </div>
+                )}
+                  </>
                 )}
               </main>
             </div>
