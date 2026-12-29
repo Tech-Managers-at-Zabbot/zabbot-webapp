@@ -154,11 +154,79 @@ const VideoPlayer: React.FC<{ videoFiles: FileItem[] }> = ({ videoFiles }) => {
   );
 };
 
+// Start silent motion once on card entry. Respect reduced motion and preserve manual playback.
+const BiteMotion: React.FC<{ file: FileItem }> = ({ file }) => {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [state, setState] = useState<"ready" | "loading" | "playing" | "paused" | "ended" | "failed">("ready");
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    video.muted = true;
+    video.defaultMuted = true;
+    // If the browser denies autoplay (e.g. low power mode), leave Play scene available.
+    if (!preference.matches) {
+      video.play().catch(() => {
+        // The media element's error event handles an actual invalid/unavailable video.
+      });
+    }
+    const handlePreferenceChange = (event: MediaQueryListEvent) => {
+      if (event.matches) video.pause();
+    };
+    preference.addEventListener?.("change", handlePreferenceChange);
+    return () => {
+      preference.removeEventListener?.("change", handlePreferenceChange);
+      video.pause();
+    };
+  }, [file.filePath]);
+
+  const play = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (state === "playing") {
+      video.pause();
+      return;
+    }
+    if (state === "ended") video.currentTime = 0;
+    video.muted = true;
+    setState("loading");
+    video.play().catch(() => setState(prev => prev === "failed" ? prev : "ready"));
+  };
+  if (state === "failed") return null;
+  return (
+    <>
+      <video
+        ref={videoRef}
+        src={file.filePath}
+        muted
+        playsInline
+        preload="none"
+        aria-hidden="true"
+        className={`absolute inset-0 w-full h-full rounded-lg object-cover pointer-events-none ${state === "playing" || state === "paused" || state === "ended" ? "opacity-100" : "opacity-0"}`}
+        onPlaying={() => setState("playing")}
+        onPause={() => setState(prev => prev === "playing" ? "paused" : prev)}
+        onEnded={() => setState("ended")}
+        onError={() => setState("failed")}
+      />
+      <button
+        type="button"
+        onClick={play}
+        disabled={state === "loading"}
+        className="absolute top-2 right-2 z-20 min-h-11 px-3 rounded-lg bg-black/80 text-white text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+      >
+        {state === "playing" ? "Pause scene" : state === "loading" ? "Loading…" : state === "ended" ? "Replay scene" : state === "paused" ? "Resume scene" : "Play scene"}
+      </button>
+    </>
+  );
+};
+
 // Image Gallery Component
 const ImageGallery: React.FC<{
   imageFiles: FileItem[];
   audioOverlay?: React.ReactNode;
-}> = ({ imageFiles, audioOverlay }) => {
+  motionFile?: FileItem;
+}> = ({ imageFiles, audioOverlay, motionFile }) => {
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
 
   const goToPrevious = () => {
@@ -183,6 +251,7 @@ const ImageGallery: React.FC<{
           alt={imageFiles[currentImageIndex].description || `Image ${currentImageIndex + 1}`}
           className="w-full rounded-lg shadow-lg object-cover block"
         />
+        {motionFile && <BiteMotion key={motionFile.id} file={motionFile} />}
         {audioOverlay && <MediaAudioOverlay>{audioOverlay}</MediaAudioOverlay>}
         
         {imageFiles.length > 1 && (
@@ -234,6 +303,12 @@ const MediaComponents: React.FC<MediaComponentsProps> = ({ files, overlayAudioOn
   const videoFiles = files.filter(file => file.contentType === 'video');
   const imageFiles = files.filter(file => file.contentType === 'image');
 
+  // Only opt-in vocabulary motion assets use the photo slot; regular videos
+  // elsewhere retain their original renderer and controls.
+  const motionFile = overlayAudioOnImage && imageFiles.length === 1
+    ? videoFiles.find(file => /\/ZABBOT-J01-(?:S01-B01|S02-B01|S02-B06)-MOTION-[a-f0-9]{12}\.mp4(?:\?|$)/i.test(file.filePath))
+    : undefined;
+  const standaloneVideos = videoFiles.filter(file => file.id !== motionFile?.id);
   const audioOnImage = overlayAudioOnImage && imageFiles.length > 0 && audioFiles.length > 0;
 
   return (
@@ -242,12 +317,13 @@ const MediaComponents: React.FC<MediaComponentsProps> = ({ files, overlayAudioOn
       {audioFiles.length > 0 && !audioOnImage && <AudioPlayer audioFiles={audioFiles} />}
       
       {/* Video Player */}
-      {videoFiles.length > 0 && <VideoPlayer videoFiles={videoFiles} />}
+      {standaloneVideos.length > 0 && <VideoPlayer videoFiles={standaloneVideos} />}
       
       {/* Image Gallery */}
       {imageFiles.length > 0 && (
         <ImageGallery
           imageFiles={imageFiles}
+          motionFile={motionFile}
           audioOverlay={audioOnImage ? <AudioPlayer audioFiles={audioFiles} /> : undefined}
         />
       )}
