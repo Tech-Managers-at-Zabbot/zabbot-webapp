@@ -9,7 +9,7 @@ import TextEditor from "@/components/general/TextEditor";
 import { ContentDataType } from "@/types/enums";
 import { CLOUDINARY_CONFIG } from "@/types/interfaces";
 import {
-  useGetLessonWithContents,
+  useGetAdminLessonWithContents,
   useAddContentFile,
   useDeleteContentFile,
   useAddSingleContentFile
@@ -77,7 +77,8 @@ export const EditContentForm: React.FC<EditContentFormProps> = ({
   // Re-fetch the lesson's contents so the file list reflects uploads/removals
   // immediately, since those persist to the backend as soon as they happen
   // (unlike customText/translation, which only save on "Save Changes").
-  const { data: lessonWithContents } = useGetLessonWithContents(lessonId);
+  const { data: lessonWithContents, isError: contentLoadError, refetch: refetchContent } =
+    useGetAdminLessonWithContents(lessonId);
   const liveContent = lessonWithContents?.data?.contents?.find(
     (c: Record<string, any>) => c.id === content.id
   );
@@ -419,6 +420,14 @@ export const EditContentForm: React.FC<EditContentFormProps> = ({
                 Media Files <span className="text-xs text-gray-900">[{contentFiles.length} file(s) exists]</span>
               </label>
 
+              {contentLoadError && (
+                <p role="alert" className="text-sm text-red-700 mb-2">
+                  Unable to refresh media files. Showing previously loaded items.{" "}
+                  <button type="button" className="text-blue-700 underline" onClick={() => void refetchContent()}>
+                    Retry
+                  </button>
+                </p>
+              )}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
                 <div>
                   <input
@@ -433,7 +442,7 @@ export const EditContentForm: React.FC<EditContentFormProps> = ({
                   />
                   <button
                     type="button"
-                    disabled={isUploading}
+                    disabled={isUploading || contentLoadError}
                     onClick={() => audioInputRef.current?.click()}
                     className="w-full flex items-center justify-center px-4 py-2 border-2 border-dashed border-gray-300 rounded-md text-gray-700 hover:border-blue-500 hover:cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
@@ -455,7 +464,7 @@ export const EditContentForm: React.FC<EditContentFormProps> = ({
                   />
                   <button
                     type="button"
-                    disabled={isUploading}
+                    disabled={isUploading || contentLoadError}
                     onClick={() => imageInputRef.current?.click()}
                     className="w-full flex items-center justify-center px-4 py-2 border-2 border-dashed border-gray-300 rounded-md text-gray-700 hover:border-blue-500 hover:cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
@@ -477,7 +486,7 @@ export const EditContentForm: React.FC<EditContentFormProps> = ({
                   />
                   <button
                     type="button"
-                    disabled={isUploading}
+                    disabled={isUploading || contentLoadError}
                     onClick={() => videoInputRef.current?.click()}
                     className="w-full flex items-center justify-center px-4 py-2 border-2 border-dashed border-gray-300 rounded-md text-gray-700 hover:border-blue-500 hover:cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
@@ -534,7 +543,7 @@ export const EditContentForm: React.FC<EditContentFormProps> = ({
 
                       <button
                         onClick={() => handleRemoveFile(file.id)}
-                        disabled={isRemoving}
+                        disabled={isRemoving || contentLoadError}
                         className="text-red-600 hover:text-red-800 hover:cursor-pointer disabled:opacity-50 shrink-0"
                         title="Remove file"
                       >
