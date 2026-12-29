@@ -9,6 +9,8 @@ import InAppButton from "@/components/InAppButton";
 import { FaArrowRight } from "react-icons/fa6";
 import InLessonRecordWithPara from "./InLessonRecordWithPara";
 import InLessonChatWithOreModal from "./InLessonChatWIthOre";
+import { AlignedBiteTones, OptionalBiteGuide } from "./BitePronunciation";
+import { getBitePronunciation } from "@/lib/lessons/yorubaPronunciation";
 
 const NormalComponentComponent = ({
   content,
@@ -38,18 +40,20 @@ const NormalComponentComponent = ({
     return text.trim().split(/\s+/);
   }
 
+  const pronunciation = getBitePronunciation(contentData[1], content?.translation);
+
   const TONE_INFO: Record<
     string,
     { title: string; description: string; audioFile: string }
   > = {
     Re: {
       title: "RE",
-      description: "Represents a high pitch in Yoruba pronunciation.",
+      description: "Represents a mid-level pitch in Yoruba pronunciation.",
       audioFile: "",
     },
     Mi: {
       title: "MI",
-      description: "Represents a mid-level pitch in Yoruba pronunciation.",
+      description: "Represents a high pitch in Yoruba pronunciation.",
       audioFile: "",
     },
     Do: {
@@ -102,14 +106,19 @@ const NormalComponentComponent = ({
             {contentData[0]}
           </div>
 
-          <div className="text-[#F15B29] text-[clamp(2rem,8vw,3.75rem)] md:text-[60px] leading-[1.3] font-[700] [overflow-wrap:anywhere]">
-            {contentData[1]}
-          </div>
+          {pronunciation ? (
+            <AlignedBiteTones phrase={contentData[1]} pronunciation={pronunciation} onTone={setSelectedTone} />
+          ) : (
+            <div className="text-[#F15B29] text-[clamp(2rem,8vw,3.75rem)] md:text-[60px] leading-[1.3] font-[700] [overflow-wrap:anywhere]">
+              {contentData[1]}
+            </div>
+          )}
         </div>
 
         {/* Translation */}
         {content?.translation && (
           <div className="w-full flex flex-col justify-center text-center items-center">
+            {!pronunciation && (
             <div className="flex max-w-full flex-wrap justify-center gap-1 sm:gap-2 rounded-lg px-0 sm:px-4">
               {splitTones(content.translation).map((tone, index) => (
                 <button
@@ -123,6 +132,8 @@ const NormalComponentComponent = ({
                 </button>
               ))}
             </div>
+            )}
+            {pronunciation?.guide && <OptionalBiteGuide key={content.id} guide={pronunciation.guide} />}
             <div className="flex flex-col sm:flex-row gap-4 mb-2 mt-6 w-full items-center justify-center">
               <div className="w-full max-w-[230px]">
                 <InAppButton
