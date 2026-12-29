@@ -154,10 +154,33 @@ const VideoPlayer: React.FC<{ videoFiles: FileItem[] }> = ({ videoFiles }) => {
   );
 };
 
-// Silent, user-initiated motion inside the existing photograph footprint.
+// Start silent motion once on card entry. Respect reduced motion and preserve manual playback.
 const BiteMotion: React.FC<{ file: FileItem }> = ({ file }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [state, setState] = useState<"ready" | "loading" | "playing" | "paused" | "ended" | "failed">("ready");
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    video.muted = true;
+    video.defaultMuted = true;
+    // If the browser denies autoplay (e.g. low power mode), leave Play scene available.
+    if (!preference.matches) {
+      video.play().catch(() => {
+        // The media element's error event handles an actual invalid/unavailable video.
+      });
+    }
+    const handlePreferenceChange = (event: MediaQueryListEvent) => {
+      if (event.matches) video.pause();
+    };
+    preference.addEventListener?.("change", handlePreferenceChange);
+    return () => {
+      preference.removeEventListener?.("change", handlePreferenceChange);
+      video.pause();
+    };
+  }, [file.filePath]);
+
   const play = () => {
     const video = videoRef.current;
     if (!video) return;
@@ -168,7 +191,7 @@ const BiteMotion: React.FC<{ file: FileItem }> = ({ file }) => {
     if (state === "ended") video.currentTime = 0;
     video.muted = true;
     setState("loading");
-    video.play().catch(() => setState("failed"));
+    video.play().catch(() => setState(prev => prev === "failed" ? prev : "ready"));
   };
   if (state === "failed") return null;
   return (
@@ -180,7 +203,7 @@ const BiteMotion: React.FC<{ file: FileItem }> = ({ file }) => {
         playsInline
         preload="none"
         aria-hidden="true"
-        className={`absolute inset-0 w-full h-full rounded-lg object-cover pointer-events-none ${state === "playing" || state === "paused" ? "opacity-100" : "opacity-0"}`}
+        className={`absolute inset-0 w-full h-full rounded-lg object-cover pointer-events-none ${state === "playing" || state === "paused" || state === "ended" ? "opacity-100" : "opacity-0"}`}
         onPlaying={() => setState("playing")}
         onPause={() => setState(prev => prev === "playing" ? "paused" : prev)}
         onEnded={() => setState("ended")}
