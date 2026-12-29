@@ -13,6 +13,7 @@ import {
   getLanguageContents,
   getLanguageLessons,
   getLessonWithContents,
+  getAdminLessonWithContents,
   getUserCourse,
   updateUserCourse,
   getUserCompletedCourses,
@@ -139,6 +140,17 @@ export function useGetCoursesWithLessons(languageId: string) {
     //   onError: (error) => {
     //     toast.error(error?.response?.data?.message || "An error occurred while fetching rent");
     //   },
+  });
+}
+
+export function useGetAdminLessonWithContents(lessonId?: string) {
+  return useQuery({
+    queryKey: ["getAdminLessonWithContents", lessonId],
+    queryFn: () => getAdminLessonWithContents(lessonId!),
+    enabled: !!lessonId,
+    refetchOnMount: true,
+    refetchOnWindowFocus: false,
+    retry: false,
   });
 }
 
@@ -519,6 +531,9 @@ export function useUpdateLessonById() {
       queryClient.invalidateQueries({
         queryKey: ["getLessonWithContents", variables.lessonId],
       });
+      queryClient.invalidateQueries({
+        queryKey: ["getAdminLessonWithContents", variables.lessonId],
+      });
     },
     onError: (error: any) => {
       console.error("Error updating lesson:", error);
@@ -582,6 +597,9 @@ export function useCreateContent() {
       queryClient.invalidateQueries({
         queryKey: ["getLessonWithContents", variables.lessonId],
       });
+      queryClient.invalidateQueries({
+        queryKey: ["getAdminLessonWithContents", variables.lessonId],
+      });
     },
     onError: (error: any) => {
       console.error("Error creating content:", error);
@@ -606,6 +624,9 @@ export function useUpdateContentById() {
       queryClient.invalidateQueries({
         queryKey: ["getLessonWithContents", variables.lessonId],
       });
+      queryClient.invalidateQueries({
+        queryKey: ["getAdminLessonWithContents", variables.lessonId],
+      });
     },
     onError: (error: any) => {
       console.error("Error updating content:", error);
@@ -627,6 +648,9 @@ export function useDeleteContentById() {
     onSuccess: async (_, variables) => {
       queryClient.invalidateQueries({
         queryKey: ["getLessonWithContents", variables.lessonId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["getAdminLessonWithContents", variables.lessonId],
       });
     },
     onError: (error: any) => {
@@ -652,6 +676,9 @@ export function useAddContentFile() {
       queryClient.invalidateQueries({
         queryKey: ["getLessonWithContents", variables.lessonId],
       });
+      queryClient.invalidateQueries({
+        queryKey: ["getAdminLessonWithContents", variables.lessonId],
+      });
     },
     onError: (error: any) => {
       console.error("Error adding content file:", error);
@@ -676,6 +703,9 @@ export function useDeleteContentFile() {
       queryClient.invalidateQueries({
         queryKey: ["getLessonWithContents", variables.lessonId],
       });
+      queryClient.invalidateQueries({
+        queryKey: ["getAdminLessonWithContents", variables.lessonId],
+      });
     },
     onError: (error: any) => {
       console.error("Error deleting content file:", error);
@@ -696,6 +726,10 @@ export function useAddSingleContentFile() {
     onSuccess: async (_, variables) => {
       queryClient.invalidateQueries({
         queryKey: ["getLessonWithContents", variables.data],
+      });
+      // This mutation has a content ID, not a lesson ID. Refresh admin lists.
+      queryClient.invalidateQueries({
+        queryKey: ["getAdminLessonWithContents"],
       });
     },
     onError: (error: any) => {
