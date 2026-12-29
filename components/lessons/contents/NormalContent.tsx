@@ -2,13 +2,15 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import React, { useEffect, useState } from "react";
-import MediaComponents from "../MediaRendererComponent";
+import MediaComponents, { MediaAudioOverlay } from "../MediaRendererComponent";
 import Image from "next/image";
 import ToneModal from "./TonalModal";
 import InAppButton from "@/components/InAppButton";
 import { FaArrowRight } from "react-icons/fa6";
 import InLessonRecordWithPara from "./InLessonRecordWithPara";
 import InLessonChatWithOreModal from "./InLessonChatWIthOre";
+import { AlignedBiteTones, OptionalBiteGuide } from "./BitePronunciation";
+import { getBitePronunciation } from "@/lib/lessons/yorubaPronunciation";
 
 const NormalComponentComponent = ({
   content,
@@ -30,13 +32,16 @@ const NormalComponentComponent = ({
 
   const [selectedTone, setSelectedTone] = useState<string | null>(null);
 
-  const hasContentImage = content?.files?.some(
-    (file: any) => file.contentType === "image"
-  );
+  const files = Array.isArray(content?.files) ? content.files : [];
+  const hasContentImage = files.some((file: any) => file.contentType === "image");
+  const audioFiles = files.filter((file: any) => file.contentType === "audio");
+  const otherFiles = files.filter((file: any) => file.contentType !== "audio");
 
   function splitTones(text: string): string[] {
     return text.trim().split(/\s+/);
   }
+
+  const pronunciation = getBitePronunciation(contentData[1], content?.translation);
 
   const TONE_INFO: Record<
     string,
@@ -44,12 +49,12 @@ const NormalComponentComponent = ({
   > = {
     Re: {
       title: "RE",
-      description: "Represents a high pitch in Yoruba pronunciation.",
+      description: "Represents a mid-level pitch in Yoruba pronunciation.",
       audioFile: "",
     },
     Mi: {
       title: "MI",
-      description: "Represents a mid-level pitch in Yoruba pronunciation.",
+      description: "Represents a high pitch in Yoruba pronunciation.",
       audioFile: "",
     },
     Do: {
@@ -64,37 +69,39 @@ const NormalComponentComponent = ({
       style={{ fontFamily: "Lexend" }}
     >
       <div className="w-full min-w-0 max-w-full sm:max-w-[500px] md:max-w-[700px] lg:max-w-[600px] flex flex-col justify-center items-center">
-        {/* Image Container */}
-        {lessonImg && (
+        {/* Keep the real image in normal flow and anchor only audio to it. */}
+        {hasContentImage ? (
+          <div className="w-full">
+            <MediaComponents key={content.id} files={files} overlayAudioOnImage />
+          </div>
+        ) : lessonImg ? (
           <div className="w-full mb-6 sm:mb-8">
             <div className="relative w-full aspect-[4/3] sm:aspect-[16/10] lg:aspect-[10/4] mx-auto">
-
-              {!hasContentImage && (
-                <Image
-                  src={lessonImg}
-                  alt="Lesson Image"
-                  fill
-                  priority
-                  className="object-fill rounded-[20px] sm:rounded-[30px]"
-                  sizes="(max-width: 640px) 90vw, (max-width: 768px) 500px, (max-width: 1024px) 400px, 400px"
-                />)}
-
-              {/* Media Components - Positioned at bottom center of image */}
-              {content?.files?.length > 0 && (
-                <div className="absolute bottom-[-20] left-1/2 -translate-x-1/2 z-10">
-                  <MediaComponents files={content.files} />
-                </div>
+              <Image
+                src={lessonImg}
+                alt="Lesson Image"
+                fill
+                priority
+                className="object-fill rounded-[20px] sm:rounded-[30px]"
+                sizes="(max-width: 640px) 90vw, (max-width: 768px) 500px, (max-width: 1024px) 400px, 400px"
+              />
+              {audioFiles.length > 0 && (
+                <MediaAudioOverlay>
+                  <MediaComponents key={content.id} files={audioFiles} />
+                </MediaAudioOverlay>
               )}
             </div>
+            {otherFiles.length > 0 && (
+              <div className="w-full mt-8">
+                <MediaComponents key={content.id} files={otherFiles} />
+              </div>
+            )}
           </div>
-        )}
-
-        {/* Media Components - Show below if no image */}
-        {!lessonImg && content?.files?.length > 0 && (
+        ) : files.length > 0 ? (
           <div className="w-full flex justify-center mb-6">
-            <MediaComponents files={content.files} />
+            <MediaComponents key={content.id} files={files} />
           </div>
-        )}
+        ) : null}
 
         {/* Main Content */}
         <div className="w-full flex flex-col text-center text-base sm:text-xl md:text-2xl font-medium">
@@ -102,14 +109,19 @@ const NormalComponentComponent = ({
             {contentData[0]}
           </div>
 
-          <div className="text-[#F15B29] text-[clamp(2rem,8vw,3.75rem)] md:text-[60px] leading-[1.3] font-[700] [overflow-wrap:anywhere]">
-            {contentData[1]}
-          </div>
+          {pronunciation ? (
+            <AlignedBiteTones phrase={contentData[1]} pronunciation={pronunciation} onTone={setSelectedTone} />
+          ) : (
+            <div className="text-[#F15B29] text-[clamp(2rem,8vw,3.75rem)] md:text-[60px] leading-[1.3] font-[700] [overflow-wrap:anywhere]">
+              {contentData[1]}
+            </div>
+          )}
         </div>
 
         {/* Translation */}
         {content?.translation && (
           <div className="w-full flex flex-col justify-center text-center items-center">
+            {!pronunciation && (
             <div className="flex max-w-full flex-wrap justify-center gap-1 sm:gap-2 rounded-lg px-0 sm:px-4">
               {splitTones(content.translation).map((tone, index) => (
                 <button
@@ -123,6 +135,8 @@ const NormalComponentComponent = ({
                 </button>
               ))}
             </div>
+            )}
+            {pronunciation?.guide && <OptionalBiteGuide key={content.id} guide={pronunciation.guide} />}
             <div className="flex flex-col sm:flex-row gap-4 mb-2 mt-6 w-full items-center justify-center">
               <div className="w-full max-w-[230px]">
                 <InAppButton
