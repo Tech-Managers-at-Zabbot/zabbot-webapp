@@ -15,7 +15,15 @@ interface FileItem {
 
 interface MediaComponentsProps {
   files: FileItem[];
+  overlayAudioOnImage?: boolean;
 }
+
+// Shared positioning for the lesson cover and Bite-specific image gallery.
+export const MediaAudioOverlay = ({ children }: { children: React.ReactNode }) => (
+  <div className="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/4 z-10">
+    {children}
+  </div>
+);
 
 // Audio Player Component
 const AudioPlayer: React.FC<{ audioFiles: FileItem[] }> = ({ audioFiles }) => {
@@ -147,7 +155,10 @@ const VideoPlayer: React.FC<{ videoFiles: FileItem[] }> = ({ videoFiles }) => {
 };
 
 // Image Gallery Component
-const ImageGallery: React.FC<{ imageFiles: FileItem[] }> = ({ imageFiles }) => {
+const ImageGallery: React.FC<{
+  imageFiles: FileItem[];
+  audioOverlay?: React.ReactNode;
+}> = ({ imageFiles, audioOverlay }) => {
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
 
   const goToPrevious = () => {
@@ -165,13 +176,14 @@ const ImageGallery: React.FC<{ imageFiles: FileItem[] }> = ({ imageFiles }) => {
 
   return (
     <div className="mb-8">
-      <div className="relative max-w-md mx-auto">
+      <div className={`relative max-w-md mx-auto${audioOverlay ? " mb-6" : ""}`}>
         <img
           key={imageFiles[currentImageIndex].id}
           src={imageFiles[currentImageIndex].filePath}
           alt={imageFiles[currentImageIndex].description || `Image ${currentImageIndex + 1}`}
-          className="w-full rounded-lg shadow-lg object-cover"
+          className="w-full rounded-lg shadow-lg object-cover block"
         />
+        {audioOverlay && <MediaAudioOverlay>{audioOverlay}</MediaAudioOverlay>}
         
         {imageFiles.length > 1 && (
           <>
@@ -214,7 +226,7 @@ const ImageGallery: React.FC<{ imageFiles: FileItem[] }> = ({ imageFiles }) => {
 };
 
 // Main Media Components Handler
-const MediaComponents: React.FC<MediaComponentsProps> = ({ files }) => {
+const MediaComponents: React.FC<MediaComponentsProps> = ({ files, overlayAudioOnImage = false }) => {
   if (!files || files.length === 0) return null;
 
   // Group files by content type
@@ -222,16 +234,23 @@ const MediaComponents: React.FC<MediaComponentsProps> = ({ files }) => {
   const videoFiles = files.filter(file => file.contentType === 'video');
   const imageFiles = files.filter(file => file.contentType === 'image');
 
+  const audioOnImage = overlayAudioOnImage && imageFiles.length > 0 && audioFiles.length > 0;
+
   return (
     <div>
       {/* Audio Player */}
-      {audioFiles.length > 0 && <AudioPlayer audioFiles={audioFiles} />}
+      {audioFiles.length > 0 && !audioOnImage && <AudioPlayer audioFiles={audioFiles} />}
       
       {/* Video Player */}
       {videoFiles.length > 0 && <VideoPlayer videoFiles={videoFiles} />}
       
       {/* Image Gallery */}
-      {imageFiles.length > 0 && <ImageGallery imageFiles={imageFiles} />}
+      {imageFiles.length > 0 && (
+        <ImageGallery
+          imageFiles={imageFiles}
+          audioOverlay={audioOnImage ? <AudioPlayer audioFiles={audioFiles} /> : undefined}
+        />
+      )}
     </div>
   );
 };
