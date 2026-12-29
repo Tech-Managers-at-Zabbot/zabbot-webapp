@@ -17,7 +17,7 @@ import { ContentSourceType } from "@/types/enums";
 import { useAlert } from "next-alert";
 import {
   useUpdateLessonById,
-  useGetLessonWithContents,
+  useGetAdminLessonWithContents,
   useUpdateContentById,
   useDeleteContentById,
 } from "@/services/generalApi/lessons/mutation";
@@ -47,8 +47,14 @@ const LessonAccordionItem: React.FC<LessonAccordionItemProps> = ({
   onDeleteContent,
   onAddContent,
 }) => {
-  const { data: lessonWithContents, isLoading: contentsLoading } =
-    useGetLessonWithContents(isExpanded ? lesson.id : undefined);
+  const {
+    data: lessonWithContents,
+    isLoading: contentsLoading,
+    isError: contentsError,
+    isSuccess: contentsLoaded,
+    isFetching: contentsFetching,
+    refetch: refetchContents,
+  } = useGetAdminLessonWithContents(isExpanded ? lesson.id : undefined);
 
   const contents = lessonWithContents?.data?.contents || [];
 
@@ -151,11 +157,12 @@ const LessonAccordionItem: React.FC<LessonAccordionItemProps> = ({
           <div>
             <div className="flex justify-between items-center mb-2">
               <span className="text-sm font-medium text-gray-700">
-                Content Items{contents.length > 0 ? `: ${contents.length}` : ""}
+                Content Items{contentsLoaded ? `: ${contents.length}` : ""}
               </span>
               <button
                 onClick={() => onAddContent(lesson.id, lesson.languageId)}
-                className="flex items-center text-sm text-blue-600 hover:text-blue-800 hover:cursor-pointer"
+                disabled={!contentsLoaded}
+                className="flex items-center text-sm text-blue-600 hover:text-blue-800 hover:cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Plus size={14} className="mr-1 inline" />
                 Add Content
@@ -163,6 +170,18 @@ const LessonAccordionItem: React.FC<LessonAccordionItemProps> = ({
             </div>
             {contentsLoading ? (
               <p className="text-xs text-gray-500">Loading content...</p>
+            ) : contentsError || !contentsLoaded ? (
+              <div role="alert" className="text-sm text-red-700">
+                <p>Unable to load content items. Please try again.</p>
+                <button
+                  type="button"
+                  disabled={contentsFetching}
+                  onClick={() => void refetchContents()}
+                  className="mt-1 text-blue-700 underline disabled:opacity-50"
+                >
+                  {contentsFetching ? "Retrying..." : "Retry"}
+                </button>
+              </div>
             ) : contents.length === 0 ? (
               <p className="text-xs text-gray-500">
                 No content items added yet.
