@@ -306,7 +306,7 @@ const MediaComponents: React.FC<MediaComponentsProps> = ({ files, overlayAudioOn
   // Only opt-in vocabulary motion assets use the photo slot; regular videos
   // elsewhere retain their original renderer and controls.
   const motionFile = overlayAudioOnImage && imageFiles.length === 1
-    ? videoFiles.find(file => /\/ZABBOT-J01-(?:S01-B01|S02-B01|S02-B06)-MOTION-[a-f0-9]{12}\.mp4(?:\?|$)/i.test(file.filePath))
+    ? videoFiles.find(file => /\/ZABBOT-J01-S(?:0[1-9]|1[0-2])-B[0-9]{2,3}-MOTION-[a-f0-9]{12}\.mp4(?:\?|$)/i.test(file.filePath))
     : undefined;
   const standaloneVideos = videoFiles.filter(file => file.id !== motionFile?.id);
   const audioOnImage = overlayAudioOnImage && imageFiles.length > 0 && audioFiles.length > 0;
