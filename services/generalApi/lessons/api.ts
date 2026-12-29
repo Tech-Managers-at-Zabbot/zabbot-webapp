@@ -63,6 +63,17 @@ export async function getLessonWithContents(id: string | any) {
   return response.data;
 }
 
+// Separate from learner detail to avoid bypassing inactive curriculum gating.
+export async function getAdminLessonWithContents(id: string) {
+  const response = await axiosInstance.get(
+    `/lessons/lessons/admin/lesson-with-contents/${encodeURIComponent(id)}`
+  );
+  if (!Array.isArray(response.data?.data?.contents)) {
+    throw new Error("Invalid administrator lesson content response");
+  }
+  return response.data;
+}
+
 export async function getLanguageLessons(languageId?: string) {
   const response = await axiosInstance.get(
     `/lessons/lessons/language-lessons/${languageId}`
