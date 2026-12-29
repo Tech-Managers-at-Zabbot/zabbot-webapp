@@ -2,7 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import React, { useEffect, useState } from "react";
-import MediaComponents from "../MediaRendererComponent";
+import MediaComponents, { MediaAudioOverlay } from "../MediaRendererComponent";
 import Image from "next/image";
 import ToneModal from "./TonalModal";
 import InAppButton from "@/components/InAppButton";
@@ -30,9 +30,10 @@ const NormalComponentComponent = ({
 
   const [selectedTone, setSelectedTone] = useState<string | null>(null);
 
-  const hasContentImage = content?.files?.some(
-    (file: any) => file.contentType === "image"
-  );
+  const files = Array.isArray(content?.files) ? content.files : [];
+  const hasContentImage = files.some((file: any) => file.contentType === "image");
+  const audioFiles = files.filter((file: any) => file.contentType === "audio");
+  const otherFiles = files.filter((file: any) => file.contentType !== "audio");
 
   function splitTones(text: string): string[] {
     return text.trim().split(/\s+/);
@@ -64,37 +65,39 @@ const NormalComponentComponent = ({
       style={{ fontFamily: "Lexend" }}
     >
       <div className="w-full min-w-0 max-w-full sm:max-w-[500px] md:max-w-[700px] lg:max-w-[600px] flex flex-col justify-center items-center">
-        {/* Image Container */}
-        {lessonImg && (
+        {/* Keep the real image in normal flow and anchor only audio to it. */}
+        {hasContentImage ? (
+          <div className="w-full">
+            <MediaComponents key={content.id} files={files} overlayAudioOnImage />
+          </div>
+        ) : lessonImg ? (
           <div className="w-full mb-6 sm:mb-8">
             <div className="relative w-full aspect-[4/3] sm:aspect-[16/10] lg:aspect-[10/4] mx-auto">
-
-              {!hasContentImage && (
-                <Image
-                  src={lessonImg}
-                  alt="Lesson Image"
-                  fill
-                  priority
-                  className="object-fill rounded-[20px] sm:rounded-[30px]"
-                  sizes="(max-width: 640px) 90vw, (max-width: 768px) 500px, (max-width: 1024px) 400px, 400px"
-                />)}
-
-              {/* Media Components - Positioned at bottom center of image */}
-              {content?.files?.length > 0 && (
-                <div className="absolute bottom-[-20] left-1/2 -translate-x-1/2 z-10">
-                  <MediaComponents files={content.files} />
-                </div>
+              <Image
+                src={lessonImg}
+                alt="Lesson Image"
+                fill
+                priority
+                className="object-fill rounded-[20px] sm:rounded-[30px]"
+                sizes="(max-width: 640px) 90vw, (max-width: 768px) 500px, (max-width: 1024px) 400px, 400px"
+              />
+              {audioFiles.length > 0 && (
+                <MediaAudioOverlay>
+                  <MediaComponents key={content.id} files={audioFiles} />
+                </MediaAudioOverlay>
               )}
             </div>
+            {otherFiles.length > 0 && (
+              <div className="w-full mt-8">
+                <MediaComponents key={content.id} files={otherFiles} />
+              </div>
+            )}
           </div>
-        )}
-
-        {/* Media Components - Show below if no image */}
-        {!lessonImg && content?.files?.length > 0 && (
+        ) : files.length > 0 ? (
           <div className="w-full flex justify-center mb-6">
-            <MediaComponents files={content.files} />
+            <MediaComponents key={content.id} files={files} />
           </div>
-        )}
+        ) : null}
 
         {/* Main Content */}
         <div className="w-full flex flex-col text-center text-base sm:text-xl md:text-2xl font-medium">
