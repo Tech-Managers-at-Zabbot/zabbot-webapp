@@ -34,6 +34,7 @@ const NormalComponentComponent = ({
 
   const files = Array.isArray(content?.files) ? content.files : [];
   const hasContentImage = files.some((file: any) => file.contentType === "image");
+  const hasContentVideo = files.some((file: any) => file.contentType === "video");
   const audioFiles = files.filter((file: any) => file.contentType === "audio");
   const otherFiles = files.filter((file: any) => file.contentType !== "audio");
 
@@ -73,6 +74,10 @@ const NormalComponentComponent = ({
         {hasContentImage ? (
           <div className="w-full">
             <MediaComponents key={content.id} files={files} overlayAudioOnImage />
+          </div>
+        ) : lessonImg && hasContentVideo ? (
+          <div className="w-full">
+            <MediaComponents key={content.id} files={[...files, { id: `${content.id}-cover`, contentId: content.id, contentType: "image", filePath: lessonImg, description: "Lesson image" }]} overlayAudioOnImage />
           </div>
         ) : lessonImg ? (
           <div className="w-full mb-6 sm:mb-8">
