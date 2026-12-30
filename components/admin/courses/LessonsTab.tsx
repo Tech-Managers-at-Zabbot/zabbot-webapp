@@ -88,6 +88,8 @@ const LessonAccordionItem: React.FC<LessonAccordionItemProps> = ({
   } = useGetAdminLessonWithContents(isExpanded ? lesson.id : undefined);
 
   const contents: Record<string, any>[] = lessonWithContents?.data?.contents || [];
+  // Display the saved lesson state, not learner entitlement or content readiness.
+  const lessonStatus = lesson.isActive === true ? "ACTIVE" : lesson.isActive === false ? "INACTIVE" : "STATUS UNKNOWN";
   const reorder = useReorderLessonContents();
   const [draft, setDraft] = useState<{ base: string[]; ids: string[] } | null>(null);
   const [orderError, setOrderError] = useState<string | null>(null);
@@ -121,8 +123,8 @@ const LessonAccordionItem: React.FC<LessonAccordionItemProps> = ({
 
   return (
     <div className="border border-gray-200 rounded-lg overflow-hidden">
-      <div className="p-4 bg-gray-50 flex items-center justify-between">
-        <div className="flex items-center flex-1">
+      <div className="p-4 bg-gray-50 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
+        <div className="flex items-center flex-1 min-w-0 basis-full sm:basis-auto">
           <button type="button" onClick={() => { if (savingOrder) return; setDraft(null); setOrderError(null); onToggleExpand(); }} disabled={savingOrder} className="mr-2">
             {isExpanded ? (
               <ChevronDown
@@ -142,7 +144,7 @@ const LessonAccordionItem: React.FC<LessonAccordionItemProps> = ({
                 <div>
                   <img
                     src={lesson?.lessonImg}
-                    className="w-40 h-40 object-cover rounded-md"
+                    className="w-20 h-20 sm:w-40 sm:h-40 object-cover rounded-md"
                     alt="Lesson Image"
                   />
                 </div>
@@ -156,23 +158,37 @@ const LessonAccordionItem: React.FC<LessonAccordionItemProps> = ({
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={onEdit}
-            disabled={!!draft || savingOrder}
-            className="px-3 py-1 cursor-pointer hover:text-gray-900 text-sm text-gray-600 rounded"
+        <div className="flex w-full sm:w-auto shrink-0 flex-col items-end gap-2">
+          <span
+            className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap ${
+              lessonStatus === "ACTIVE"
+                ? "bg-green-100 text-green-800"
+                : lessonStatus === "INACTIVE"
+                  ? "bg-gray-200 text-gray-700"
+                  : "bg-amber-100 text-amber-800"
+            }`}
+            aria-label={`Lesson status: ${lessonStatus}`}
           >
-            <Edit size={14} className="mr-1 inline" />
-            Edit
-          </button>
-          <button
-            onClick={onDelete}
-            disabled={!!draft || savingOrder}
-            className="px-3 py-1 cursor-pointer hover:text-gray-900 text-sm text-gray-600 rounded"
-          >
-            <Trash2 size={14} className="mr-1 inline" />
-            Delete
-          </button>
+            {lessonStatus}
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={onEdit}
+              disabled={!!draft || savingOrder}
+              className="px-3 py-1 cursor-pointer hover:text-gray-900 text-sm text-gray-600 rounded"
+            >
+              <Edit size={14} className="mr-1 inline" />
+              Edit
+            </button>
+            <button
+              onClick={onDelete}
+              disabled={!!draft || savingOrder}
+              className="px-3 py-1 cursor-pointer hover:text-gray-900 text-sm text-gray-600 rounded"
+            >
+              <Trash2 size={14} className="mr-1 inline" />
+              Delete
+            </button>
+          </div>
         </div>
       </div>
 
