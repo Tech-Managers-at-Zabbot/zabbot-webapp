@@ -19,7 +19,7 @@ import { EmptyStateCard } from "@/components/general/EmptyState";
 import AddQuizModal from "@/components/admin/courses/AddQuizModal";
 import AddLessonModal from "@/components/admin/courses/AddLessonModal";
 import FlashcardsListModal from "@/components/admin/flashcards/FlashcardsListModal";
-import { Layers } from "lucide-react";
+import { Layers, BookOpen } from "lucide-react";
 
 const CourseManagementPage: React.FC = () => {
   const { userDetails } = useUser();
@@ -166,7 +166,17 @@ const CourseManagementPage: React.FC = () => {
               <h1 className="text-2xl sm:text-3xl font-bold">Admin Management</h1>
               <p className="mt-2">Manage your language learning journeys</p>
             </div>
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:justify-end items-stretch sm:items-center gap-3 w-full sm:w-auto">
+              <InAppButton
+                onClick={() => { setLoading(true); router.push("/admin/vocabulary"); }}
+                background={theme === "dark" ? "#dff9fb" : "#012657"}
+                className="!w-full sm:!w-[230px]"
+              >
+                <div className="flex justify-center items-center" style={{ color: theme === "dark" ? "#012657" : "#dff9fb" }}>
+                  <BookOpen size={20} className="mr-2 shrink-0" />
+                  Vocabulary Catalogue
+                </div>
+              </InAppButton>
               <InAppButton
                 onClick={() => setShowFlashcardsModal(true)}
                 background={theme === "dark" ? "#dff9fb" : "#012657"}
