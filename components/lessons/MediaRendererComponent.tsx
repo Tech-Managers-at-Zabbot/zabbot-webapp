@@ -43,8 +43,8 @@ const AudioPlayer: React.FC<{ audioFiles: FileItem[] }> = ({ audioFiles }) => {
     
     if (audioRef.current) {
       audioRef.current.src = audioFiles[randomIndex].filePath;
-      audioRef.current.play();
       setIsPlaying(true);
+      audioRef.current.play().catch(() => setIsPlaying(false));
     }
   };
 
@@ -56,13 +56,20 @@ const AudioPlayer: React.FC<{ audioFiles: FileItem[] }> = ({ audioFiles }) => {
     const audio = audioRef.current;
     if (audio) {
       audio.addEventListener('ended', handleAudioEnd);
-      return () => audio.removeEventListener('ended', handleAudioEnd);
+      audio.addEventListener('error', handleAudioEnd);
+      return () => {
+        audio.pause();
+        audio.removeEventListener('ended', handleAudioEnd);
+        audio.removeEventListener('error', handleAudioEnd);
+      };
     }
   }, []);
 
 return (
   <div className="text-center hover:cursor-pointer bg-[url('/lessons/play-content.svg')] bg-contain bg-center bg-no-repeat p-4">
     <button 
+      type="button"
+      aria-label="Play pronunciation"
       onClick={playRandomAudio}
       className="text-white hover:cursor-pointer px-5 py-3 sm:px-6 sm:py-3 md:px-8 md:py-4 rounded-full font-medium transition-colors duration-200"
       disabled={isPlaying}
@@ -86,8 +93,16 @@ return (
 };
 
 // Video Player Component
-const VideoPlayer: React.FC<{ videoFiles: FileItem[] }> = ({ videoFiles }) => {
+const VideoPlayer: React.FC<{ videoFiles: FileItem[]; conversation?: boolean }> = ({ videoFiles, conversation = false }) => {
   const [currentVideoIndex, setCurrentVideoIndex] = useState(0);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [failedVideoId, setFailedVideoId] = useState<string | null>(null);
+  const currentVideoId = videoFiles[currentVideoIndex]?.id;
+
+  useEffect(() => {
+    const video = videoRef.current;
+    return () => { video?.pause(); };
+  }, [currentVideoId]);
 
   const goToPrevious = () => {
     setCurrentVideoIndex(prev => prev - 1);
@@ -103,13 +118,18 @@ const VideoPlayer: React.FC<{ videoFiles: FileItem[] }> = ({ videoFiles }) => {
   if (videoFiles.length === 0) return null;
 
   return (
-    <div className="mb-8">
-      <div className="relative max-w-md mx-auto">
+    <div className={conversation ? "" : "mb-8"}>
+      <div className={`relative max-w-md mx-auto${conversation ? " aspect-[4/3] bg-black rounded-lg" : ""}`}>
         <video
           key={videoFiles[currentVideoIndex].id}
+          ref={videoRef}
           controls
-          className="w-full rounded-lg shadow-lg"
+          playsInline
+          autoPlay={conversation}
+          preload={conversation ? "none" : undefined}
+          className={conversation ? "w-full h-full rounded-lg object-contain" : "w-full rounded-lg shadow-lg"}
           src={videoFiles[currentVideoIndex].filePath}
+          onError={() => setFailedVideoId(currentVideoId ?? null)}
         >
           Your browser does not support the video tag.
         </video>
@@ -145,7 +165,10 @@ const VideoPlayer: React.FC<{ videoFiles: FileItem[] }> = ({ videoFiles }) => {
         </div>
       )}
       
-      {videoFiles[currentVideoIndex].description && (
+      {conversation && failedVideoId === currentVideoId && (
+        <p role="status" className="mt-2 text-center text-sm text-[#975945]">Video unavailable. Return to the photo to continue learning.</p>
+      )}
+      {!conversation && videoFiles[currentVideoIndex].description && (
         <p className="text-center text-sm text-gray-600 mt-2">
           {videoFiles[currentVideoIndex].description}
         </p>
@@ -226,7 +249,9 @@ const ImageGallery: React.FC<{
   imageFiles: FileItem[];
   audioOverlay?: React.ReactNode;
   motionFile?: FileItem;
-}> = ({ imageFiles, audioOverlay, motionFile }) => {
+  unifiedFrame?: boolean;
+  hideDescription?: boolean;
+}> = ({ imageFiles, audioOverlay, motionFile, unifiedFrame = false, hideDescription = false }) => {
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
 
   const goToPrevious = () => {
@@ -243,13 +268,13 @@ const ImageGallery: React.FC<{
   if (imageFiles.length === 0) return null;
 
   return (
-    <div className="mb-8">
-      <div className={`relative max-w-md mx-auto${audioOverlay ? " mb-6" : ""}`}>
+    <div className={unifiedFrame ? "" : "mb-8"}>
+      <div className={`relative max-w-md mx-auto${unifiedFrame ? " aspect-[4/3]" : ""}${audioOverlay ? " mb-6" : ""}`}>
         <img
           key={imageFiles[currentImageIndex].id}
           src={imageFiles[currentImageIndex].filePath}
           alt={imageFiles[currentImageIndex].description || `Image ${currentImageIndex + 1}`}
-          className="w-full rounded-lg shadow-lg object-cover block"
+          className={`w-full rounded-lg shadow-lg block ${unifiedFrame ? "h-full object-contain" : "object-cover"}`}
         />
         {motionFile && <BiteMotion key={motionFile.id} file={motionFile} />}
         {audioOverlay && <MediaAudioOverlay>{audioOverlay}</MediaAudioOverlay>}
@@ -285,11 +310,44 @@ const ImageGallery: React.FC<{
         </div>
       )}
       
-      {imageFiles[currentImageIndex].description && (
+      {!hideDescription && imageFiles[currentImageIndex].description && (
         <p className="text-center text-sm text-gray-600 mt-2">
           {imageFiles[currentImageIndex].description}
         </p>
       )}
+    </div>
+  );
+};
+
+// A vocabulary Bite has one visual slot. Conversation audio is opt-in;
+// switching views unmounts the previous player, stopping its audio/video.
+const VocabularyConversation: React.FC<{
+  imageFiles: FileItem[];
+  videoFiles: FileItem[];
+  audioFiles: FileItem[];
+  motionFile?: FileItem;
+}> = ({ imageFiles, videoFiles, audioFiles, motionFile }) => {
+  const [showConversation, setShowConversation] = useState(false);
+  return (
+    <div className="w-full max-w-md mx-auto mb-6 sm:mb-8">
+      {showConversation ? (
+        <VideoPlayer videoFiles={videoFiles} conversation />
+      ) : (
+        <ImageGallery
+          imageFiles={imageFiles}
+          unifiedFrame
+          hideDescription
+          motionFile={motionFile}
+          audioOverlay={audioFiles.length > 0 ? <AudioPlayer audioFiles={audioFiles} /> : undefined}
+        />
+      )}
+      <button
+        type="button"
+        onClick={() => setShowConversation(value => !value)}
+        className="block mx-auto mt-4 min-h-11 px-4 rounded-lg border border-[#975945] text-[#975945] text-sm font-medium hover:bg-[#975945]/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+      >
+        {showConversation ? "Back to photo" : "Watch conversation"}
+      </button>
     </div>
   );
 };
@@ -306,9 +364,12 @@ const MediaComponents: React.FC<MediaComponentsProps> = ({ files, overlayAudioOn
   // Only opt-in vocabulary motion assets use the photo slot; regular videos
   // elsewhere retain their original renderer and controls.
   const motionFile = overlayAudioOnImage && imageFiles.length === 1
-    ? videoFiles.find(file => /\/ZABBOT-J01-S(?:0[1-9]|1[0-2])-B[0-9]{2,3}-MOTION-[a-f0-9]{12}\.mp4(?:\?|$)/i.test(file.filePath))
+    ? videoFiles.find(file => /\/ZABBOT-J[0-9]{2,}-S[0-9]{2,}-B[0-9]{2,3}-MOTION-[a-f0-9]{12}\.mp4(?:\?|$)/i.test(file.filePath))
     : undefined;
   const standaloneVideos = videoFiles.filter(file => file.id !== motionFile?.id);
+  if (overlayAudioOnImage && imageFiles.length > 0 && standaloneVideos.length > 0) {
+    return <VocabularyConversation imageFiles={imageFiles} videoFiles={standaloneVideos} audioFiles={audioFiles} motionFile={motionFile} />;
+  }
   const audioOnImage = overlayAudioOnImage && imageFiles.length > 0 && audioFiles.length > 0;
 
   return (
@@ -324,6 +385,7 @@ const MediaComponents: React.FC<MediaComponentsProps> = ({ files, overlayAudioOn
         <ImageGallery
           imageFiles={imageFiles}
           motionFile={motionFile}
+          hideDescription={overlayAudioOnImage}
           audioOverlay={audioOnImage ? <AudioPlayer audioFiles={audioFiles} /> : undefined}
         />
       )}
