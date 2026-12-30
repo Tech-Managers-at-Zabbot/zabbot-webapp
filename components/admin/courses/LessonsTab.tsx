@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import FoundationLinksEditor from "@/components/admin/vocabulary/FoundationLinksEditor";
 import React, { useState } from "react";
 import {
   Plus,
@@ -233,6 +234,7 @@ const LessonAccordionItem: React.FC<LessonAccordionItemProps> = ({
             </div>
           )}
 
+          <FoundationLinksEditor key={lesson.id} scope="step" id={lesson.id}/>
           <div>
             <div className="flex justify-between items-center mb-2">
               <span className="text-sm font-medium text-gray-700">
