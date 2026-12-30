@@ -17,6 +17,7 @@ on:
       - "tests/mob01-mobile-responsiveness.test.cjs"
       - "tests/bite-pronunciation.test.cjs"
       - "tests/admin-curriculum-visibility.regression.test.cjs"
+      - "tests/vocabulary-catalogue.regression.test.cjs"
       - "public/userDashboard/isHome*.svg"
       - "public/userDashboard/isSteps*.svg"
       - "public/userDashboard/premium-*.svg"
@@ -55,3 +56,5 @@ jobs:
         run: node --test tests/bite-pronunciation.test.cjs
       - name: Admin curriculum content preview and visibility regression tests (no API requests)
         run: node --test tests/admin-curriculum-visibility.regression.test.cjs
+      - name: CUR-11A vocabulary catalogue search, repeats and export regression tests
+        run: node --test tests/vocabulary-catalogue.regression.test.cjs
