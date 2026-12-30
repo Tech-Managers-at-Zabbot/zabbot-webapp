@@ -13,3 +13,46 @@ const api=mod.exports.foundation;
 test("only separate admin endpoints are used; independent controls save booleans and revisions",async()=>{calls=[];await api.context("step","s");await api.context("bite","b");await api.save("step","s",false,[{wordId:"w"}],"revision");await api.save("bite","b",true,[],"other");assert.deepEqual(calls.map(c=>c.url),["/lessons/admin/foundation/steps/s","/lessons/admin/foundation/bites/b","/lessons/admin/foundation/steps/s","/lessons/admin/foundation/bites/b"]);assert.deepEqual(calls[2].body,{enabled:false,links:[{wordId:"w"}],revision:"revision"});assert.equal(calls[3].body.enabled,true);});
 test("separate vocabulary catalogue and per-step and per-bite controls; no learner component changes",()=>{assert.match(read("app/admin/vocabulary/page.tsx"),/mode==="foundation" \? <FoundationVocabulary/);assert.match(read("components/admin/courses/LessonsTab.tsx"),/scope="step" id=\{lesson.id\}/);assert.match(read("components/admin/courses/EditContentForm.tsx"),/scope="bite" id=\{content.id\}/);assert.match(editor,/useState\(false\)/);assert.match(editor,/Disabling retains assignments/);assert.match(editor,/approved:false/);});
 test("review workflow explicit and approval separate from draft attach",async()=>{calls=[];await api.wordStatus("w","approved",1,"review");await api.addMedia("w",{kind:"audio"});await api.mediaStatus("w","m","approved",2,"verified");assert.deepEqual(calls.map(c=>c.url),["/lessons/admin/foundation/words/w/status","/lessons/admin/foundation/words/w/media","/lessons/admin/foundation/words/w/media/m/status"]);assert.match(master,/Attach draft media/);assert.match(master,/Approve word/);assert.match(master,/Verified SHA-256/);});
+const helperSource=read("lib/lessons/foundationAdminMedia.ts");
+const helperModule={exports:{}};
+new Function("require","module","exports",ts.transpileModule(helperSource,{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS,esModuleInterop:true}}).outputText)(name=>{assert.equal(name,"@/types/interfaces");return {CLOUDINARY_CONFIG:{uploadPreset:"test-preset"}};},helperModule,helperModule.exports);
+const helper=helperModule.exports;
+test("required fields, stable key description, any capitalization and no uppercase alias errors",()=>{
+ assert.deepEqual(helper.normalizeFoundationTones("RE mi dO"),["Re","Mi","Do"]);
+ assert.throws(()=>helper.normalizeFoundationTones("FA"),/Tones are required/);
+ assert.throws(()=>helper.normalizeFoundationTones(""),/Tones are required/);
+ assert.match(master,/Stable key \(optional\)/);assert.match(master,/Generated automatically if blank/);
+ for(const label of ["Language","Tones \\(Do Re Mi\\)","Cloudinary URL","Verified SHA-256","Media type","Voice","Source","Existing source record ID"])assert.match(master,new RegExp(label+"<Required\\/>"));
+ assert.match(master,/k!=="phoneticGuide"&&<Required\/>/);assert.match(master,/Word as used in this Bite|FoundationVocabulary/);
+ assert.match(editor,/Word as used in this Bite<span[^>]*> \*<\/span><input required/);
+});
+test("local upload uses verified shared cloud and existing preset, unique filename, no secret or overwrite; hashes actual delivery",async()=>{
+ const {File}=require("node:buffer");const {createHash}=require("node:crypto");
+ const file=new File([Buffer.from("original")],"ile.mp3",{type:"audio/mpeg"});
+ const bytes=Buffer.from("actual delivered bytes");
+ const url="https://res.cloudinary.com/dgotesgcy/video/upload/v1/ile.mp3";
+ const prior=global.fetch,configured=process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;let requests=[];
+ delete process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
+ try {
+  global.fetch=async (urlOrEndpoint,opts)=>{requests.push([urlOrEndpoint,opts]);return opts.method==="POST"?new Response(JSON.stringify({secure_url:url,resource_type:"video"}),{status:200,headers:{"content-type":"application/json"}}):new Response(bytes,{status:200,headers:{"content-type":"audio/mpeg"}});};
+  const uploaded=await helper.uploadFoundationFile(file,"audio");assert.equal(uploaded,url);
+  const sha=await helper.verifyFoundationDelivery(uploaded,"audio");
+  assert.equal(sha,createHash("sha256").update(bytes).digest("hex"));assert.notEqual(sha,createHash("sha256").update("original").digest("hex"));
+  assert.equal(requests[0][0],"https://api.cloudinary.com/v1_1/dgotesgcy/video/upload");assert.equal(requests[0][1].body.get("upload_preset"),"test-preset");
+  assert.match(requests[0][1].body.get("file").name,/^foundation-[0-9a-f-]+\.mp3$/);
+  assert.equal(requests[0][1].body.has("api_secret"),false);assert.equal(requests[0][1].body.has("overwrite"),false);
+  assert.equal(requests[1][0],url);assert.equal(requests[1][1].cache,"no-store");assert.equal(requests[1][1].redirect,"error");
+  await assert.rejects(helper.uploadFoundationFile(new File(["x"],"virus.exe",{type:"application/octet-stream"}),"audio"),/supported/);
+  await assert.rejects(helper.verifyFoundationDelivery("https://other.example/image.png","image"),/Zabbot Cloudinary/);
+  process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME="other";
+  await assert.rejects(helper.uploadFoundationFile(file,"audio"),/configuration/);assert.equal(requests.length,2);
+ }finally{global.fetch=prior;if(configured===undefined)delete process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;else process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME=configured;}
+});
+test("upload and delivery verification are separate from explicit draft attachment",()=>{
+ assert.match(master,/uploadFoundationFile\(file,media.kind\)/);
+ assert.match(master,/sourceType:"manual",sourceId:"",url,sha256:""/);
+ assert.match(master,/verifyUrl\(url\)/);
+ assert.match(master,/Upload succeeded; media is not attached/);
+ assert.match(master,/foundation.addMedia\(detail.word.id/);
+ assert.match(master,/if\(file\)\{setError\("Upload the selected file first/);
+});
