@@ -27,7 +27,7 @@ const admin=load("components/admin/courses/LessonsTab.tsx",{
   "@/types/enums":{ContentSourceType:{EDEDUN:"ededun"}},"next-alert":{useAlert:()=>({})},
   "@/services/generalApi/lessons/mutation":{useGetAdminLessonWithContents:id=>{queried=id;return state;},useReorderLessonContents:()=>({mutateAsync:async v=>{saved.push(v);}})}
 },"\nexport { LessonAccordionItem };");
-function tree(s,expanded=true,persist=false){cursor=0;if(!persist)slots=[];state={data:undefined,isLoading:false,isError:false,isSuccess:false,isFetching:false,refetch:()=>{retries++;},...s};return admin.LessonAccordionItem({lesson:{id:"id",title:"Alphabet",orderNumber:9,isActive:false},isExpanded:expanded,onToggleExpand:noop,onEdit:noop,onDelete:noop,onEditContent:noop,onDeleteContent:noop,onAddContent:noop});}
+function tree(s,expanded=true,persist=false,lessonOverride={}){cursor=0;if(!persist)slots=[];state={data:undefined,isLoading:false,isError:false,isSuccess:false,isFetching:false,refetch:()=>{retries++;},...s};return admin.LessonAccordionItem({lesson:{id:"id",title:"Alphabet",orderNumber:9,isActive:false,...lessonOverride},isExpanded:expanded,onToggleExpand:noop,onEdit:noop,onDelete:noop,onEditContent:noop,onDeleteContent:noop,onAddContent:noop});}
 function nodes(x){if(x==null||typeof x==="boolean")return [];if(Array.isArray(x))return x.flatMap(nodes);if(typeof x==="string"||typeof x==="number")return [x];return [x,...nodes(x.props?.children)];}
 const words=x=>nodes(x).filter(x=>typeof x==="string"||typeof x==="number").join(" ");
 test("error state is not an empty state and retry invokes refetch",()=>{const t=tree({isError:true});assert.match(words(t),/Unable to load content items/);assert.doesNotMatch(words(t),/No content items added yet/);const btn=nodes(t).find(x=>x.type==="button"&&x.props.children==="Retry");assert.ok(btn);btn.props.onClick();assert.equal(retries,1);});
@@ -98,4 +98,31 @@ test("learner resumes same content ID after reorder; deleted content resets safe
   const raw=JSON.stringify({contentIndex:1,quizIndex:-1,step:"content",contentId:"b"});
   assert.deepEqual(restoreLessonPosition(raw,3,1,["b","a","c"]),{contentIndex:0,quizIndex:-1,step:"content"});
   assert.equal(restoreLessonPosition(raw,3,1,["x","a","c"]).step,"intro");
+});
+
+
+test("saved lesson activation status is visible even when collapsed, and is informational only",()=>{
+  for (const [value,label,style] of [[true,"ACTIVE","bg-green-100"],[false,"INACTIVE","bg-gray-200"],[undefined,"STATUS UNKNOWN","bg-amber-100"]]){
+    const t=tree({},false,false,{isActive:value});
+    const badge=nodes(t).find(n=>n?.props?.["aria-label"]==="Lesson status: "+label);
+    assert.ok(badge,label);
+    assert.equal(badge.type,"span");
+    assert.equal(badge.props.children,label);
+    assert.ok(badge.props.className.includes(style));
+    assert.equal(badge.props.onClick,undefined);
+    assert.equal(badge.props.tabIndex,undefined);
+    assert.equal(queried,undefined);
+    assert.match(words(t),/Edit/);
+    assert.match(words(t),/Delete/);
+  }
+});
+test("lesson status updates from changed server props without expanding or mutating the lesson",()=>{
+  const lesson={isActive:false};
+  assert.match(words(tree({},false,false,lesson)),/INACTIVE/);
+  assert.equal(lesson.isActive,false);
+  lesson.isActive=true;
+  const updated=tree({},false,true,lesson);
+  assert.match(words(updated),/\bACTIVE\b/);
+  assert.doesNotMatch(words(updated),/INACTIVE/);
+  assert.equal(queried,undefined);
 });
