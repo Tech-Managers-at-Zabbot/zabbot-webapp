@@ -19,8 +19,15 @@ export function restoreLessonPosition(raw: string | null, contentCount: number, 
       typeof quizIndex !== "number" || !Number.isInteger(quizIndex) ||
       contentIndex < -1 || contentIndex > contentCount || quizIndex < -1 || quizIndex >= quizCount) return fallback;
   if (step === "intro") return fallback;
-  if (step === "content" && (contentIndex < 0 || contentIndex >= contentCount ||
-      (typeof contentId === "string" && contentIds.length > 0 && contentIds[contentIndex] !== contentId))) return fallback;
+  if (step === "content") {
+    if (typeof contentId === "string" && contentIds.length > 0) {
+      const position = contentIds.indexOf(contentId);
+      if (position < 0 || position >= contentCount) return fallback;
+      return { contentIndex: position, quizIndex, step };
+    }
+    // Older saved records without an ID retain their existing index fallback.
+    if (contentIndex < 0 || contentIndex >= contentCount) return fallback;
+  }
   if (step === "quiz" && quizIndex < 0) return fallback;
   if (step !== "content" && step !== "lesson-completed" && step !== "quiz" && step !== "completed") return fallback;
   return { contentIndex: Math.min(contentIndex, contentCount - 1), quizIndex, step };

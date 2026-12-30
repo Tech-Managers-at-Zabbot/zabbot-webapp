@@ -14,6 +14,7 @@ import {
   getLanguageLessons,
   getLessonWithContents,
   getAdminLessonWithContents,
+  reorderLessonContents,
   getUserCourse,
   updateUserCourse,
   getUserCompletedCourses,
@@ -151,6 +152,20 @@ export function useGetAdminLessonWithContents(lessonId?: string) {
     refetchOnMount: true,
     refetchOnWindowFocus: false,
     retry: false,
+  });
+}
+
+export function useReorderLessonContents() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ lessonId, expectedOrder, orderedIds }: { lessonId: string; expectedOrder: string[]; orderedIds: string[] }) =>
+      reorderLessonContents(lessonId, expectedOrder, orderedIds),
+    onSuccess: async (_, { lessonId }) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["getAdminLessonWithContents", lessonId] }),
+        queryClient.invalidateQueries({ queryKey: ["getLessonWithContents", lessonId] }),
+      ]);
+    },
   });
 }
 
