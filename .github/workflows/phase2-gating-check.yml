@@ -19,6 +19,7 @@ on:
       - "tests/admin-curriculum-visibility.regression.test.cjs"
       - "tests/vocabulary-catalogue.regression.test.cjs"
       - "tests/foundation-admin.regression.test.cjs"
+      - "tests/foundation-learner.regression.test.cjs"
       - "components/admin/vocabulary/**"
       - "public/userDashboard/isHome*.svg"
       - "public/userDashboard/isSteps*.svg"
@@ -62,3 +63,5 @@ jobs:
         run: node --test tests/vocabulary-catalogue.regression.test.cjs
       - name: CUR-14B foundation ADMIN isolation and approval regression tests
         run: node --test tests/foundation-admin.regression.test.cjs
+      - name: CUR-14C learner foundation entitlement and optional practice regression tests
+        run: node --test tests/foundation-learner.regression.test.cjs
