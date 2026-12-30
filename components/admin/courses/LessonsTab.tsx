@@ -37,6 +37,33 @@ const isEditableContent = (content: Record<string, any>) =>
   content.sourceType !== ContentSourceType.EDEDUN &&
   !(content.ededunPhrases && content.ededunPhrases.length > 0);
 
+// The administrator preview is text-only. Parse legacy rich text in an inert
+// template; never mount its elements or insert its markup into the live DOM.
+function contentPreviewText(value: unknown): string {
+  if (typeof value !== "string") return "";
+  if (!/<(?:[a-z][\w:-]*\b|\/[a-z]|!--|!doctype)|&(?:#\d+|#x[\da-f]+|[a-z][\da-z]+);/i.test(value)) {
+    return value.trim();
+  }
+  // Lesson contents are fetched only when the administrator expands a lesson
+  // in the browser. Do not expose raw markup if rendered without a DOM.
+  if (typeof document === "undefined") return "";
+
+  const template = document.createElement("template");
+  template.innerHTML = value;
+  const ignored = new Set(["SCRIPT", "STYLE", "TEMPLATE", "NOSCRIPT", "IFRAME", "OBJECT", "SVG", "MATH"]);
+  const blocks = new Set(["ADDRESS", "ARTICLE", "BLOCKQUOTE", "BR", "DD", "DIV", "DL", "DT", "H1", "H2", "H3", "H4", "H5", "H6", "HR", "LI", "OL", "P", "PRE", "SECTION", "TABLE", "TD", "TH", "TR", "UL"]);
+
+  function read(node: Node): string {
+    if (node.nodeType === 3) return node.textContent ?? "";
+    const tag = node.nodeName.toUpperCase();
+    if (ignored.has(tag)) return "";
+    const text = Array.from(node.childNodes, read).join("");
+    return blocks.has(tag) ? ` ${text} ` : text;
+  }
+
+  return read(template.content).replace(/\s+/g, " ").trim();
+}
+
 const LessonAccordionItem: React.FC<LessonAccordionItemProps> = ({
   lesson,
   isExpanded,
@@ -194,19 +221,12 @@ const LessonAccordionItem: React.FC<LessonAccordionItemProps> = ({
                     className="text-xs text-gray-500 bg-gray-50 p-2 rounded flex items-start justify-between gap-2"
                   >
                     <div className="flex-1 min-w-0">
-                      {content.customText || content?.isGrammarRule && (
-                        <>
-                          {content?.customText?.startsWith("<") ? (
-                            <span
-                              dangerouslySetInnerHTML={{
-                                __html: content.customText,
-                              }}
-                            />
-                          ) : (
-                            content.grammarTitle || content.customText
-                          )}
-                        </>
-                      )}
+                      <p className="text-sm text-gray-600 break-words">
+                        {contentPreviewText(content.customText) ||
+                          (content.isGrammarRule
+                            ? contentPreviewText(content.grammarTitle)
+                            : "")}
+                      </p>
                       {content.files && content.files.length > 0 && (
                         <div className="text-gray-500">
                           {content.files.length} media file(s)

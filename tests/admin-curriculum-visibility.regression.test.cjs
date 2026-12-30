@@ -33,3 +33,46 @@ const words=x=>nodes(x).filter(x=>typeof x==="string"||typeof x==="number").join
 test("error state is not an empty state and retry invokes refetch",()=>{const t=tree({isError:true});assert.match(words(t),/Unable to load content items/);assert.doesNotMatch(words(t),/No content items added yet/);const btn=nodes(t).find(x=>x.type==="button"&&x.props.children==="Retry");assert.ok(btn);btn.props.onClick();assert.equal(retries,1);});
 test("success empty is distinct from loading and error",()=>{assert.match(words(tree({isSuccess:true,data:{data:{contents:[]}}})),/No content items added yet/);assert.match(words(tree({isLoading:true})),/Loading content/);assert.doesNotMatch(words(tree({isLoading:true})),/No content items added yet/);});
 test("all 35 missing-media drafts display in an inactive lesson",()=>{const contents=Array.from({length:35},(_,i)=>({id:String(i),customText:"Draft-"+i,files:[],sourceType:"new"}));const t=tree({isSuccess:true,data:{data:{contents}}});assert.match(words(t),/Content Items : 35|Content Items: 35/);assert.match(words(t),/Draft-0/);assert.match(words(t),/Draft-34/);assert.equal(queried,"id");tree({},false);assert.equal(queried,undefined);});
+
+test("plain text previews preserve Yorùbá diacritics and existing records",()=>{
+  const item={id:"bite",customText:"How are you? – Báwo ni?",files:[{},{}],sourceType:"new"};
+  const before=JSON.stringify(item);
+  const result=tree({isSuccess:true,data:{data:{contents:[item]}}});
+  assert.match(words(result),/How are you\? – Báwo ni\?/);
+  assert.match(words(result),/2\s+media file\(s\)/);
+  assert.match(words(result),/Edit/);
+  assert.match(words(result),/Delete/);
+  assert.equal(JSON.stringify(item),before);
+});
+test("legacy rich text uses an inert template and renders only extracted text",()=>{
+  const raw='<span color-m="#000000" style="font-family: Calibri;">Thank you – </span><span>Ẹ ṣé</span><br><p>Respect &amp; care</p><script>not visible</script>';
+  const textNode=text=>({nodeType:3,nodeName:"#text",textContent:text,childNodes:[]});
+  const elementNode=(nodeName,...childNodes)=>({nodeType:1,nodeName,childNodes});
+  const fixture=elementNode("#document-fragment",
+    elementNode("SPAN",textNode("Thank you – ")),
+    elementNode("SPAN",textNode("Ẹ ṣé")),
+    elementNode("BR"),
+    elementNode("P",textNode("Respect & care")),
+    elementNode("SCRIPT",textNode("not visible")));
+  let assigned;
+  const prior=global.document;
+  global.document={createElement(tag){
+    assert.equal(tag,"template");
+    return {set innerHTML(value){assigned=value;},content:fixture};
+  }};
+  try{
+    const item={id:"legacy",customText:raw,files:[{}],sourceType:"new"};
+    const result=tree({isSuccess:true,data:{data:{contents:[item]}}});
+    assert.equal(assigned,raw);
+    assert.match(words(result),/Thank you – Ẹ ṣé Respect & care/);
+    assert.doesNotMatch(words(result),/color-m|font-family|<span|not visible/);
+    assert.ok(nodes(result).every(n=>!n?.props?.dangerouslySetInnerHTML));
+    assert.equal(item.customText,raw);
+  } finally { if(prior===undefined)delete global.document;else global.document=prior; }
+});
+test("grammar title fallback and server-safe handling of HTML",()=>{
+  const contents=[{id:"rule",isGrammarRule:true,grammarTitle:"Greetings and respect"},{id:"legacy",customText:"<span>Legacy</span>"}];
+  const result=tree({isSuccess:true,data:{data:{contents}}});
+  assert.match(words(result),/Greetings and respect/);
+  assert.doesNotMatch(words(result),/<span>/);
+});
