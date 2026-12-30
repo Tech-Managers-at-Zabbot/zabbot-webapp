@@ -74,6 +74,14 @@ export async function getAdminLessonWithContents(id: string) {
   return response.data;
 }
 
+export async function reorderLessonContents(lessonId: string, expectedOrder: string[], orderedIds: string[]) {
+  const response = await axiosInstance.put(
+    `/lessons/lessons/admin/content-order/${encodeURIComponent(lessonId)}`,
+    { expectedOrder, orderedIds },
+  );
+  return response.data;
+}
+
 export async function getLanguageLessons(languageId?: string) {
   const response = await axiosInstance.get(
     `/lessons/lessons/language-lessons/${languageId}`
