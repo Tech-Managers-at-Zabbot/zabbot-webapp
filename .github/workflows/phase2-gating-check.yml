@@ -16,6 +16,8 @@ on:
       - "tests/nav02-settings-flyout.test.cjs"
       - "tests/mob01-mobile-responsiveness.test.cjs"
       - "tests/bite-pronunciation.test.cjs"
+      - "tests/admin-curriculum-visibility.regression.test.cjs"
+      - "tests/unified-vocabulary-media.regression.test.cjs"
       - "public/userDashboard/isHome*.svg"
       - "public/userDashboard/isSteps*.svg"
       - "public/userDashboard/premium-*.svg"
@@ -52,3 +54,7 @@ jobs:
         run: node --test tests/mob01-mobile-responsiveness.test.cjs tests/flashcards-progress-isolation.test.cjs tests/para-sidebar-layout.test.cjs
       - name: CUR-02 Bite tone alignment and optional pronunciation guide tests (no API requests)
         run: node --test tests/bite-pronunciation.test.cjs
+      - name: ADMIN curriculum text and reorder regression tests
+        run: node --test tests/admin-curriculum-visibility.regression.test.cjs
+      - name: CUR-12A unified vocabulary media regression tests
+        run: node --test tests/unified-vocabulary-media.regression.test.cjs
