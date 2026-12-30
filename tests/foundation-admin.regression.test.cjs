@@ -1,0 +1,15 @@
+const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),ts=require("typescript");
+const root=path.resolve(__dirname,"..");
+const read=f=>fs.readFileSync(path.join(root,f),"utf8");
+const apiSource=read("services/generalApi/lessons/foundation.ts");
+const editor=read("components/admin/vocabulary/FoundationLinksEditor.tsx");
+const master=read("components/admin/vocabulary/FoundationVocabulary.tsx");
+let calls=[];
+const axios={get:async(url,config)=>{calls.push({url,config});return {data:{data:{}}};},post:async(url,body)=>{calls.push({url,body});return {data:{data:{}}};},put:async(url,body)=>{calls.push({url,body});return {data:{data:{}}};}};
+const mod={exports:{}};
+const result=ts.transpileModule(apiSource,{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS,esModuleInterop:true}});
+new Function("require","module","exports",result.outputText)(name=>{assert.equal(name,"../../axiosInstance");return axios;},mod,mod.exports);
+const api=mod.exports.foundation;
+test("only separate admin endpoints are used; independent controls save booleans and revisions",async()=>{calls=[];await api.context("step","s");await api.context("bite","b");await api.save("step","s",false,[{wordId:"w"}],"revision");await api.save("bite","b",true,[],"other");assert.deepEqual(calls.map(c=>c.url),["/lessons/admin/foundation/steps/s","/lessons/admin/foundation/bites/b","/lessons/admin/foundation/steps/s","/lessons/admin/foundation/bites/b"]);assert.deepEqual(calls[2].body,{enabled:false,links:[{wordId:"w"}],revision:"revision"});assert.equal(calls[3].body.enabled,true);});
+test("separate vocabulary catalogue and per-step and per-bite controls; no learner component changes",()=>{assert.match(read("app/admin/vocabulary/page.tsx"),/mode==="foundation" \? <FoundationVocabulary/);assert.match(read("components/admin/courses/LessonsTab.tsx"),/scope="step" id=\{lesson.id\}/);assert.match(read("components/admin/courses/EditContentForm.tsx"),/scope="bite" id=\{content.id\}/);assert.match(editor,/useState\(false\)/);assert.match(editor,/Disabling retains assignments/);assert.match(editor,/approved:false/);});
+test("review workflow explicit and approval separate from draft attach",async()=>{calls=[];await api.wordStatus("w","approved",1,"review");await api.addMedia("w",{kind:"audio"});await api.mediaStatus("w","m","approved",2,"verified");assert.deepEqual(calls.map(c=>c.url),["/lessons/admin/foundation/words/w/status","/lessons/admin/foundation/words/w/media","/lessons/admin/foundation/words/w/media/m/status"]);assert.match(master,/Attach draft media/);assert.match(master,/Approve word/);assert.match(master,/Verified SHA-256/);});

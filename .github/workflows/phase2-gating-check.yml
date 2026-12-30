@@ -18,6 +18,8 @@ on:
       - "tests/bite-pronunciation.test.cjs"
       - "tests/admin-curriculum-visibility.regression.test.cjs"
       - "tests/vocabulary-catalogue.regression.test.cjs"
+      - "tests/foundation-admin.regression.test.cjs"
+      - "components/admin/vocabulary/**"
       - "public/userDashboard/isHome*.svg"
       - "public/userDashboard/isSteps*.svg"
       - "public/userDashboard/premium-*.svg"
@@ -58,3 +60,5 @@ jobs:
         run: node --test tests/admin-curriculum-visibility.regression.test.cjs
       - name: CUR-11A vocabulary catalogue search, repeats and export regression tests
         run: node --test tests/vocabulary-catalogue.regression.test.cjs
+      - name: CUR-14B foundation ADMIN isolation and approval regression tests
+        run: node --test tests/foundation-admin.regression.test.cjs
