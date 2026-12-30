@@ -17,6 +17,7 @@ on:
       - "tests/mob01-mobile-responsiveness.test.cjs"
       - "tests/bite-pronunciation.test.cjs"
       - "tests/admin-curriculum-visibility.regression.test.cjs"
+      - "tests/vocabulary-catalogue.regression.test.cjs"
       - "tests/unified-vocabulary-media.regression.test.cjs"
       - "public/userDashboard/isHome*.svg"
       - "public/userDashboard/isSteps*.svg"
@@ -58,3 +59,5 @@ jobs:
         run: node --test tests/admin-curriculum-visibility.regression.test.cjs
       - name: CUR-12A unified vocabulary media regression tests
         run: node --test tests/unified-vocabulary-media.regression.test.cjs
+      - name: CUR-11A vocabulary catalogue search, repeats and export regression tests
+        run: node --test tests/vocabulary-catalogue.regression.test.cjs
