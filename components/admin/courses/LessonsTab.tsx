@@ -7,6 +7,9 @@ import {
   Trash2,
   ChevronDown,
   ChevronRight,
+  GripVertical,
+  ArrowUp,
+  ArrowDown,
 } from "lucide-react";
 import { DashboardMetricCardSkeleton } from "@/components/skeletonLoaders/DashboardSkeletons";
 import { EditLessonForm } from "./EditLessonForm";
@@ -18,6 +21,7 @@ import { useAlert } from "next-alert";
 import {
   useUpdateLessonById,
   useGetAdminLessonWithContents,
+  useReorderLessonContents,
   useUpdateContentById,
   useDeleteContentById,
 } from "@/services/generalApi/lessons/mutation";
@@ -83,13 +87,43 @@ const LessonAccordionItem: React.FC<LessonAccordionItemProps> = ({
     refetch: refetchContents,
   } = useGetAdminLessonWithContents(isExpanded ? lesson.id : undefined);
 
-  const contents = lessonWithContents?.data?.contents || [];
+  const contents: Record<string, any>[] = lessonWithContents?.data?.contents || [];
+  const reorder = useReorderLessonContents();
+  const [draft, setDraft] = useState<{ base: string[]; ids: string[] } | null>(null);
+  const [orderError, setOrderError] = useState<string | null>(null);
+  const [savingOrder, setSavingOrder] = useState(false);
+  const currentIds = contents.map(content => String(content.id));
+  const stale = !!draft && (draft.base.length !== currentIds.length || draft.base.some((id, i) => id !== currentIds[i]));
+  const displayedContents = draft && !stale
+    ? draft.ids.map(id => contents.find(content => content.id === id)!).filter(Boolean)
+    : contents;
+  const move = (from: number, to: number) => {
+    if (!draft || stale || savingOrder || from < 0 || to < 0 || from >= draft.ids.length || to >= draft.ids.length || from === to) return;
+    const ids = [...draft.ids];
+    const [id] = ids.splice(from, 1);
+    ids.splice(to, 0, id);
+    setDraft({ ...draft, ids });
+  };
+  const saveOrder = async () => {
+    if (!draft || stale || savingOrder || contentsFetching) return;
+    setSavingOrder(true);
+    setOrderError(null);
+    try {
+      await reorder.mutateAsync({ lessonId: lesson.id, expectedOrder: draft.base, orderedIds: draft.ids });
+      setDraft(null);
+    } catch {
+      setOrderError("Unable to save content order. Refresh and try again.");
+      await refetchContents();
+    } finally {
+      setSavingOrder(false);
+    }
+  };
 
   return (
     <div className="border border-gray-200 rounded-lg overflow-hidden">
       <div className="p-4 bg-gray-50 flex items-center justify-between">
         <div className="flex items-center flex-1">
-          <button onClick={onToggleExpand} className="mr-2">
+          <button type="button" onClick={() => { if (savingOrder) return; setDraft(null); setOrderError(null); onToggleExpand(); }} disabled={savingOrder} className="mr-2">
             {isExpanded ? (
               <ChevronDown
                 size={20}
@@ -125,6 +159,7 @@ const LessonAccordionItem: React.FC<LessonAccordionItemProps> = ({
         <div className="flex items-center gap-2">
           <button
             onClick={onEdit}
+            disabled={!!draft || savingOrder}
             className="px-3 py-1 cursor-pointer hover:text-gray-900 text-sm text-gray-600 rounded"
           >
             <Edit size={14} className="mr-1 inline" />
@@ -132,6 +167,7 @@ const LessonAccordionItem: React.FC<LessonAccordionItemProps> = ({
           </button>
           <button
             onClick={onDelete}
+            disabled={!!draft || savingOrder}
             className="px-3 py-1 cursor-pointer hover:text-gray-900 text-sm text-gray-600 rounded"
           >
             <Trash2 size={14} className="mr-1 inline" />
@@ -186,15 +222,31 @@ const LessonAccordionItem: React.FC<LessonAccordionItemProps> = ({
               <span className="text-sm font-medium text-gray-700">
                 Content Items{contentsLoaded ? `: ${contents.length}` : ""}
               </span>
+              <div className="flex flex-wrap items-center justify-end gap-3">
+                {!draft && contentsLoaded && contents.length > 1 && (
+                  <button type="button" disabled={contentsFetching} onClick={() => {
+                    setOrderError(null);
+                    setDraft({ base: [...currentIds], ids: [...currentIds] });
+                  }} className="text-sm text-blue-600 hover:underline disabled:opacity-50">Reorder</button>
+                )}
+                {draft && (
+                  <>
+                    <button type="button" onClick={() => { setDraft(null); setOrderError(null); }} disabled={savingOrder} className="text-sm text-gray-600 hover:underline">Cancel</button>
+                    <button type="button" onClick={() => void saveOrder()} disabled={stale || savingOrder || contentsFetching || !contentsLoaded || (draft.ids.every((id, i) => id === draft.base[i]) && contents.every(content => typeof content.displayOrder === "number"))} className="rounded bg-blue-600 px-3 py-1 text-sm text-white disabled:opacity-50">{savingOrder ? "Saving…" : "Save Order"}</button>
+                  </>
+                )}
               <button
                 onClick={() => onAddContent(lesson.id, lesson.languageId)}
-                disabled={!contentsLoaded}
+                disabled={!contentsLoaded || !!draft || savingOrder}
                 className="flex items-center text-sm text-blue-600 hover:text-blue-800 hover:cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Plus size={14} className="mr-1 inline" />
                 Add Content
               </button>
+              </div>
             </div>
+            {draft && <p className="text-xs text-gray-600 mb-2">Drag cards or use the arrows, then select Save Order.</p>}
+            {(orderError || stale) && <p role="alert" className="text-sm text-red-700 mb-2">{stale ? "Content changed. Cancel and reopen Reorder." : orderError}</p>}
             {contentsLoading ? (
               <p className="text-xs text-gray-500">Loading content...</p>
             ) : contentsError || !contentsLoaded ? (
@@ -215,11 +267,27 @@ const LessonAccordionItem: React.FC<LessonAccordionItemProps> = ({
               </p>
             ) : (
               <div className="space-y-2">
-                {contents.map((content: Record<string, any>, index: number) => (
+                {displayedContents.map((content: Record<string, any>, index: number) => (
                   <div
                     key={content.id || index}
+                    onDragOver={event => { if (draft && !stale && !savingOrder) event.preventDefault(); }}
+                    onDrop={event => {
+                      if (!draft || stale || savingOrder) return;
+                      event.preventDefault();
+                      move(draft.ids.indexOf(event.dataTransfer.getData("text/plain")), index);
+                    }}
                     className="text-xs text-gray-500 bg-gray-50 p-2 rounded flex items-start justify-between gap-2"
                   >
+                    {draft && (
+                      <div className="flex items-center gap-1 shrink-0">
+                        <span draggable={!stale && !savingOrder} onDragStart={event => {
+                          event.dataTransfer.effectAllowed = "move";
+                          event.dataTransfer.setData("text/plain", String(content.id));
+                        }} className="hidden sm:inline-flex cursor-grab" title="Drag to reorder"><GripVertical size={16} /></span>
+                        <button type="button" title="Move up" aria-label={`Move item ${index + 1} up`} onClick={() => move(index, index - 1)} disabled={index === 0 || stale || savingOrder} className="p-2 disabled:opacity-30"><ArrowUp size={16} /></button>
+                        <button type="button" title="Move down" aria-label={`Move item ${index + 1} down`} onClick={() => move(index, index + 1)} disabled={index === displayedContents.length - 1 || stale || savingOrder} className="p-2 disabled:opacity-30"><ArrowDown size={16} /></button>
+                      </div>
+                    )}
                     <div className="flex-1 min-w-0">
                       <p className="text-sm text-gray-600 break-words">
                         {contentPreviewText(content.customText) ||
@@ -239,7 +307,7 @@ const LessonAccordionItem: React.FC<LessonAccordionItemProps> = ({
                       )}
                     </div>
                     <div className="flex items-center gap-2 shrink-0 pr-2">
-                      {isEditableContent(content) && (
+                      {!draft && isEditableContent(content) && (
                         <button
                           onClick={() => onEditContent(content, lesson.id)}
                           className="flex items-center text-gray-600 hover:text-gray-900 hover:cursor-pointer"
@@ -248,7 +316,7 @@ const LessonAccordionItem: React.FC<LessonAccordionItemProps> = ({
                           Edit
                         </button>
                       )}
-                      {isEditableContent(content) && (
+                      {!draft && isEditableContent(content) && (
                         <button
                           onClick={() => onDeleteContent(content.id, lesson.id)}
                           className="flex items-center text-gray-600 hover:text-red-700 hover:cursor-pointer"
