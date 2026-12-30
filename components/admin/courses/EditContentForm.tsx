@@ -1,6 +1,7 @@
 "use client";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import React, { useRef, useState } from "react";
+import FoundationLinksEditor from "@/components/admin/vocabulary/FoundationLinksEditor";
 import NextImage from "next/image";
 import { Save, Trash2, Upload } from "lucide-react";
 import { MdOutlineCancel } from "react-icons/md";
@@ -558,6 +559,7 @@ export const EditContentForm: React.FC<EditContentFormProps> = ({
             </div>
           </div>
 
+          {content.id && (liveContent?.contentType || content.contentType || "normal") === "normal" && !liveContent?.isGrammarRule && !content.isGrammarRule && <FoundationLinksEditor key={content.id} scope="bite" id={content.id}/>}
           <div className="flex justify-end gap-3 mt-6 pt-4 border-t border-gray-200">
             <button
               onClick={onCancel}
