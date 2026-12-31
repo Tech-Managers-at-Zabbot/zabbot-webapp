@@ -39,17 +39,19 @@ function Breakdown({lessonId,contentId,userId,entitlementKey}:{lessonId:string;c
     refetchOnMount:"always",refetchOnWindowFocus:"always",refetchOnReconnect:"always",
     refetchInterval:open?30000:false,refetchIntervalInBackground:false,
   });
-  const words=query.isSuccess&&!query.isFetching?query.data:undefined;
+  // Same-scope successful data stays mounted during background revalidation.
+  // A failed/denied request or changed scope still removes its media.
+  const words=query.isSuccess?query.data:undefined;
   useEffect(()=>{if(words?.length===0)setOpen(false);},[words]);
   const pauseOthers=(active:HTMLAudioElement)=>{listRef.current?.querySelectorAll("audio").forEach(audio=>{if(audio!==active)audio.pause();});};
   if(!open&&!words?.length)return null;
   if(words?.length===0)return null;
   return <section className="w-full max-w-md mx-auto mt-3 rounded-xl border border-[#D2AA79] bg-white/40 text-[#5A2E10]">
-    <button type="button" aria-expanded={open} aria-controls={panelId} className="min-h-11 w-full flex items-center justify-between gap-2 px-4 py-3 font-medium text-sm text-left" onClick={()=>{if(!open)void query.refetch();setOpen(!open);}}>
+    <button type="button" aria-expanded={open} aria-controls={panelId} className="min-h-11 w-full flex items-center justify-between gap-2 px-4 py-3 font-medium text-sm text-left" onClick={()=>{if(!open)void query.refetch();setOpen(value=>!value);}}>
       <span>Understand the Words</span><span aria-hidden="true">{open?"▾":"▸"}</span>
     </button>
     <div id={panelId} hidden={!open}>
-      {open&&(query.isFetching||query.isPending?<p role="status" className="px-4 pb-3 text-sm">Checking word breakdown…</p>:
+      {open&&(!words&&(query.isFetching||query.isPending)?<p role="status" className="px-4 pb-3 text-sm">Checking word breakdown…</p>:
         query.isError?<div role="status" className="px-4 pb-3 text-sm"><p>Word breakdown is unavailable. You can still continue this Bite.</p><button type="button" className="underline min-h-11" onClick={()=>void query.refetch()}>Retry</button></div>:
         <ul ref={listRef} className="px-4 pb-3 text-left">{words?.map(word=><BreakdownRow key={word.displayOrder+":"+word.id+":"+word.media.map(m=>m.id+":"+m.url).join("|")} word={word} onPlay={pauseOthers}/>)}</ul>)}
     </div>
