@@ -4,36 +4,28 @@ import {useQuery} from "@tanstack/react-query";
 import {useUser} from "@/contexts/UserContext";
 import {useSubscriptionEntitlement} from "@/lib/subscription-gating/useSubscriptionEntitlement";
 import {isFreePreviewLesson} from "@/lib/subscription-gating/freePreview";
-import {biteBreakdownQueryKey,alignedFoundationTones,type BiteBreakdownWord,type FoundationMedia} from "@/lib/lessons/foundationVocabulary";
+import {biteBreakdownQueryKey,alignedFoundationTones,type BiteBreakdownWord} from "@/lib/lessons/foundationVocabulary";
+import {FoundationWordImage,FoundationWordPronunciation} from "./FoundationWordMedia";
 import {getLearnerBiteBreakdown} from "@/services/generalApi/lessons/foundationLearner";
 
-const voiceLabel=(voice:FoundationMedia["voice"])=>voice==="female"?"Female voice":voice==="male"?"Male voice":"Recording";
-
 function BreakdownRow({word,onPlay}:{word:BiteBreakdownWord;onPlay:(audio:HTMLAudioElement)=>void}){
-  const recordings=word.media.filter(m=>m.kind==="audio");
-  const [selected,setSelected]=useState(recordings[0]?.id??"");
-  const [audioError,setAudioError]=useState(false);
-  const audioRef=useRef<HTMLAudioElement|null>(null);
-  const recording=recordings.find(m=>m.id===selected)??recordings[0];
   const pronunciation=alignedFoundationTones(word);
   const differentForm=word.surfaceForm.normalize("NFC")!==word.yorubaText.normalize("NFC");
-  useEffect(()=>{const audio=audioRef.current;return()=>{audio?.pause();};},[recording?.id,recording?.url]);
   return <li className="min-w-0 border-t border-[#E7C9A0] py-3 space-y-2 first:border-t-0">
-    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-      <span className="font-semibold text-lg text-[#B83C0D] [overflow-wrap:anywhere]">{word.surfaceForm}</span>
-      <span className="text-sm text-[#713C14] [overflow-wrap:anywhere]">{word.contextGloss||word.englishGloss}</span>
+    <div className="flex items-start gap-3 min-w-0">
+      <FoundationWordImage word={word} compact/>
+      <div className="flex-1 min-w-0 space-y-1">
+        {(differentForm||!pronunciation)&&<p className="font-semibold text-lg text-[#B83C0D] [overflow-wrap:anywhere]">{word.surfaceForm}</p>}
+        {differentForm&&<p className="text-xs text-[#713C14] [overflow-wrap:anywhere]">Base word: {word.yorubaText} — {word.englishGloss}</p>}
+        {pronunciation?<div className="flex flex-wrap gap-x-2 justify-start max-w-full text-xs text-[#713C14]" aria-label={"Tones of "+word.yorubaText+": "+word.tones.join(" ")}>
+          {pronunciation.words.map((letters,wi)=><span key={wi} className="inline-flex flex-wrap max-w-full" aria-hidden="true">{letters.map((letter,li)=><span key={li} className="inline-flex flex-col items-center"><span className={differentForm?"font-medium":"font-semibold text-lg text-[#B83C0D] leading-tight"}>{letter.text}</span><span>{letter.tone||"\u00a0"}</span></span>)}</span>)}
+        </div>:!!word.tones.length&&<p className="text-xs text-[#713C14]">Tones: {word.tones.join(" ")}</p>}
+        <p className="text-sm text-[#713C14] [overflow-wrap:anywhere]">{word.contextGloss||word.englishGloss}</p>
+        {!differentForm&&word.contextGloss&&word.contextGloss!==word.englishGloss&&<p className="text-xs text-[#713C14] [overflow-wrap:anywhere]">Basic meaning: {word.englishGloss}</p>}
+        {word.phoneticGuide&&<details className="text-xs text-[#713C14]"><summary className="cursor-pointer">Show phonetic pronunciation{differentForm?" of base word":""}</summary><p className="mt-1 italic [overflow-wrap:anywhere]">{word.phoneticGuide}</p></details>}
+      </div>
     </div>
-    {differentForm&&<p className="text-xs text-[#713C14]">Base word: {word.yorubaText} — {word.englishGloss}</p>}
-    {!differentForm&&word.contextGloss&&word.contextGloss!==word.englishGloss&&<p className="text-xs text-[#713C14]">Basic meaning: {word.englishGloss}</p>}
-    {pronunciation&&<div className="flex flex-wrap gap-x-2 justify-start text-xs text-[#713C14]" aria-label={"Tones of "+word.yorubaText+": "+word.tones.join(" ")}>
-      {pronunciation.words.map((letters,wi)=><span key={wi} className="inline-flex flex-wrap" aria-hidden="true">{letters.map((letter,li)=><span key={li} className="inline-flex flex-col items-center"><span className="font-medium">{letter.text}</span><span>{letter.tone||"\u00a0"}</span></span>)}</span>)}
-    </div>}
-    {word.phoneticGuide&&<details className="text-xs text-[#713C14]"><summary className="cursor-pointer">Show phonetic pronunciation{differentForm?" of base word":""}</summary><p className="mt-1 italic [overflow-wrap:anywhere]">{word.phoneticGuide}</p></details>}
-    {recordings.length>1&&<label className="block text-xs text-[#713C14]">Pronunciation voice<select className="block mt-1 min-h-11 w-full rounded-lg border border-[#D2AA79] bg-white px-2 text-sm" value={recording?.id??""} onChange={e=>{audioRef.current?.pause();setAudioError(false);setSelected(e.target.value);}}>{recordings.map((m,i)=><option key={m.id} value={m.id}>{voiceLabel(m.voice)}{recordings.filter(r=>r.voice===m.voice).length>1?" "+(recordings.slice(0,i+1).filter(r=>r.voice===m.voice).length):""}</option>)}</select></label>}
-    {recording&&<div className="min-w-0"><p className="text-xs text-[#713C14] mb-1">{differentForm?"Listen to the base word":"Listen"} · {voiceLabel(recording.voice)}</p>
-      <audio key={recording.id+"|"+recording.url} ref={audioRef} src={recording.url} controls preload="none" data-word-breakdown-audio="true" onPlay={e=>onPlay(e.currentTarget)} onError={()=>setAudioError(true)} aria-label={"Pronunciation of "+word.yorubaText+", "+voiceLabel(recording.voice)} className="w-full max-w-full"/>
-      {audioError&&<p role="status" className="text-xs text-red-700">Recording could not be played. Try another voice if available.</p>}
-    </div>}
+    <FoundationWordPronunciation word={word} breakdown onPlay={onPlay} baseWord={differentForm}/>
   </li>;
 }
 
@@ -73,3 +65,4 @@ export default function UnderstandWords({lessonId,contentId}:{lessonId:string;co
   const entitlementKey=[state,entitlement?.reason??"",entitlement?.accessUntil??"",userDetails?.role??""].join(":");
   return <Breakdown key={JSON.stringify([userId,lessonId,contentId,entitlementKey])} userId={userId} lessonId={lessonId} contentId={contentId} entitlementKey={entitlementKey}/>;
 }
+
