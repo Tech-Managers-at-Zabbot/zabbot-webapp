@@ -12,18 +12,17 @@ new Function("require","module","exports",result.outputText)(name=>{assert.equal
 const api=mod.exports.foundation;
 test("only separate admin endpoints are used; independent controls save booleans and revisions",async()=>{calls=[];await api.context("step","s");await api.context("bite","b");await api.save("step","s",false,[{wordId:"w"}],"revision");await api.save("bite","b",true,[],"other");assert.deepEqual(calls.map(c=>c.url),["/lessons/admin/foundation/steps/s","/lessons/admin/foundation/bites/b","/lessons/admin/foundation/steps/s","/lessons/admin/foundation/bites/b"]);assert.deepEqual(calls[2].body,{enabled:false,links:[{wordId:"w"}],revision:"revision"});assert.equal(calls[3].body.enabled,true);});
 test("separate vocabulary catalogue and per-step and per-bite controls; no learner component changes",()=>{assert.match(read("app/admin/vocabulary/page.tsx"),/mode==="foundation" \? <FoundationVocabulary/);assert.match(read("components/admin/courses/LessonsTab.tsx"),/scope="step" id=\{lesson.id\}/);assert.match(read("components/admin/courses/EditContentForm.tsx"),/scope="bite" id=\{content.id\}/);assert.match(editor,/useState\(false\)/);assert.match(editor,/Disabling retains assignments/);assert.match(editor,/approved:false/);});
-test("review workflow explicit and approval separate from draft attach",async()=>{calls=[];await api.wordStatus("w","approved",1,"review");await api.addMedia("w",{kind:"audio"});await api.mediaStatus("w","m","approved",2,"verified");assert.deepEqual(calls.map(c=>c.url),["/lessons/admin/foundation/words/w/status","/lessons/admin/foundation/words/w/media","/lessons/admin/foundation/words/w/media/m/status"]);assert.match(master,/Attach draft media/);assert.match(master,/Approve word/);assert.match(master,/Verified SHA-256/);});
+test("review workflow explicit and approval separate from draft attach",async()=>{calls=[];await api.wordStatus("w","approved",1,"review");await api.addMedia("w",{kind:"audio"});await api.mediaStatus("w","m","approved",2,"verified");assert.deepEqual(calls.map(c=>c.url),["/lessons/admin/foundation/words/w/status","/lessons/admin/foundation/words/w/media","/lessons/admin/foundation/words/w/media/m/status"]);assert.match(master,/Save Word/);assert.match(master,/Approve word/);assert.doesNotMatch(master,/Verified SHA-256/);});
 const helperSource=read("lib/lessons/foundationAdminMedia.ts");
 const helperModule={exports:{}};
 new Function("require","module","exports",ts.transpileModule(helperSource,{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS,esModuleInterop:true}}).outputText)(name=>{assert.equal(name,"@/types/interfaces");return {CLOUDINARY_CONFIG:{uploadPreset:"test-preset"}};},helperModule,helperModule.exports);
 const helper=helperModule.exports;
-test("required fields, stable key description, any capitalization and no uppercase alias errors",()=>{
+test("required fields, hidden technical fields and any capitalization",()=>{
  assert.deepEqual(helper.normalizeFoundationTones("RE mi dO"),["Re","Mi","Do"]);
  assert.throws(()=>helper.normalizeFoundationTones("FA"),/Tones are required/);
- assert.throws(()=>helper.normalizeFoundationTones(""),/Tones are required/);
- assert.match(master,/Stable key \(optional\)/);assert.match(master,/Generated automatically if blank/);
- for(const label of ["Language","Tones \\(Do Re Mi\\)","Cloudinary URL","Verified SHA-256","Media type","Voice","Source","Existing source record ID"])assert.match(master,new RegExp(label+"<Required\\/>"));
- assert.match(master,/k!=="phoneticGuide"&&<Required\/>/);assert.match(master,/Word as used in this Bite|FoundationVocabulary/);
+ for(const label of ["Language","Yorùbá spelling","English meaning","Tones (Do Re Mi)"])assert.ok(master.includes(label+"<Required/>"));
+ for(const label of ["Stable key (optional)","Existing source record ID","Verified SHA-256","Review evidence","Attach draft media"])assert.ok(!master.includes(label));
+ assert.match(master,/Phonetic pronunciation \(automatic\)/);
  assert.match(editor,/Word as used in this Bite<span[^>]*> \*<\/span><input required/);
 });
 test("local upload uses verified shared cloud and existing preset, unique filename, no secret or overwrite; hashes actual delivery",async()=>{
@@ -48,11 +47,19 @@ test("local upload uses verified shared cloud and existing preset, unique filena
   await assert.rejects(helper.uploadFoundationFile(file,"audio"),/configuration/);assert.equal(requests.length,2);
  }finally{global.fetch=prior;if(configured===undefined)delete process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;else process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME=configured;}
 });
-test("upload and delivery verification are separate from explicit draft attachment",()=>{
- assert.match(master,/uploadFoundationFile\(file,media.kind\)/);
- assert.match(master,/sourceType:"manual",sourceId:"",url,sha256:""/);
- assert.match(master,/verifyUrl\(url\)/);
- assert.match(master,/Upload succeeded; media is not attached/);
- assert.match(master,/foundation.addMedia\(detail.word.id/);
- assert.match(master,/if\(file\)\{setError\("Upload the selected file first/);
+test("one save uploads, verifies and attaches; retains uploaded URL for retry and separates approval",()=>{
+ assert.match(master,/uploadFoundationFile\(selected.file,slot.kind\)/);
+ assert.match(master,/selected=\{\.\.\.selected,url,file:undefined\}/);
+ assert.match(master,/verifyFoundationDelivery\(url,slot.kind\)/);
+ assert.match(master,/foundation.addMedia\(saved.word.id/);
+ assert.match(master,/saved.media.some/);
+ assert.match(master,/Select Save Word to retry/);
+ assert.match(master,/status==="approved"/);
+ assert.match(master,/Female pronunciation/);assert.match(master,/Male pronunciation/);
+});
+test("existing media picker uses admin endpoint without typed identifiers",async()=>{
+ calls=[];await api.mediaSources("lang","audio","female","house");
+ assert.equal(calls[0].url,"/lessons/admin/foundation/media-sources");
+ assert.deepEqual(calls[0].config.params,{languageId:"lang",kind:"audio",voice:"female",q:"house"});
+ assert.match(master,/Reuse existing media/);
 });

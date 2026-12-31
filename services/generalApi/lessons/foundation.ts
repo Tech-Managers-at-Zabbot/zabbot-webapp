@@ -4,6 +4,7 @@ export type MediaStatus = "draft" | "approved" | "rejected";
 export type WordInput = { languageId:string; stableKey:string; yorubaText:string; englishGloss:string; senseKey:string; phoneticGuide:string; tones:string[] };
 export type Word = WordInput & { id:string; status:WordStatus; version:number; stepCount?:number; reviewEvidence?:string };
 export type MediaInput = { kind:"image"|"audio"; voice:string; url:string; sha256:string; sourceType:string; sourceId:string; attribution:string };
+export type MediaCandidate = {sourceType:string;sourceId:string;url:string;label:string};
 export type Media = MediaInput & { id:string; status:MediaStatus; version:number; reviewEvidence:string };
 export type Detail = { word:Word; media:Media[]; uses:{id:string; title:string; journey:string; approved:boolean}[]; breakdownCount:number };
 export type LinkRow = { wordId:string; approved:boolean; yorubaText:string; englishGloss:string; status:WordStatus; surfaceForm?:string; contextGloss?:string };
@@ -13,6 +14,7 @@ const base="/lessons/admin/foundation";
 export const foundation = {
   languages: async()=> (await axiosInstance.get<{data:{id:string;title:string}[]}>(base+"/languages")).data.data,
   words: async(q:string,languageId:string,page=1,signal?:AbortSignal)=> (await axiosInstance.get<{data:{items:Word[];total:number;page:number}}>(base+"/words",{params:{q,languageId:languageId||undefined,page},signal})).data.data,
+  mediaSources: async(languageId:string,kind:MediaInput["kind"],voice:string,q:string)=> (await axiosInstance.get<{data:MediaCandidate[]}>(base+"/media-sources",{params:{languageId,kind,voice,q}})).data.data,
   detail: async(id:string)=> (await axiosInstance.get<{data:Detail}>(base+"/words/"+id)).data.data,
   create: async(input:WordInput)=> (await axiosInstance.post<{data:Detail}>(base+"/words",input)).data.data,
   edit: async(id:string,input:WordInput,version:number)=> (await axiosInstance.put<{data:Detail}>(base+"/words/"+id,{...input,version})).data.data,
@@ -26,3 +28,4 @@ export function foundationError(e:unknown):string {
   const error=e as {response?:{data?:{message?:string}};message?:string};
   return error?.response?.data?.message || error?.message || "Unable to complete request.";
 }
+
