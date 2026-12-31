@@ -103,3 +103,92 @@ test("catalogue excludes archived by default, supports explicit toggle and close
  assert.match(master,/setItems\(old=>old.filter\(w=>w.id!==d.word.id\)\)/);
  assert.match(master,/Math.ceil\(r.total\/25\)/);
 });
+
+
+const mp4Box=(type,body)=>{
+ const head=Buffer.alloc(8);head.writeUInt32BE(8+body.length);head.write(type,4,"ascii");return Buffer.concat([head,body]);
+};
+const mp4Fixture=(...types)=>Buffer.concat([
+ mp4Box("ftyp",Buffer.from("isom\0\0\0\0")),
+ mp4Box("moov",Buffer.concat(types.map(type=>mp4Box("trak",mp4Box("mdia",mp4Box("hdlr",Buffer.concat([Buffer.alloc(8),Buffer.from(type)]))))))),
+ mp4Box("mdat",Buffer.from([1,2,3,4]))
+]);
+test("MP4 accepted by both pronunciation slots, but not image; existing types and limits retained",()=>{
+ const {File}=require("node:buffer");
+ for(const type of ["audio/mp4","video/mp4","application/octet-stream",""]){
+   assert.doesNotThrow(()=>helper.validateFoundationFile(new File(["payload"],"Name.MP4",{type}),"audio"));
+ }
+ for(const [name,type] of [["x.mp3","audio/mpeg"],["x.wav","audio/wav"],["x.m4a","audio/mp4"],["x.aac","audio/aac"],["x.ogg","audio/ogg"],["x.flac","audio/flac"]])assert.doesNotThrow(()=>helper.validateFoundationFile(new File(["x"],name,{type}),"audio"));
+ assert.match(helper.mediaAccept("audio"),/\.mp4/);assert.doesNotMatch(helper.mediaAccept("image"),/\.mp4/);
+ assert.throws(()=>helper.validateFoundationFile(new File(["x"],"x.mp4",{type:"video/mp4"}),"image"),/supported/);
+ assert.throws(()=>helper.validateFoundationFile(new File(["x"],"x.mp3",{type:"video/mp4"}),"audio"),/supported/);
+ assert.throws(()=>helper.validateFoundationFile(new File([],"x.mp4",{type:"video/mp4"}),"audio"),/non-empty/);
+ assert.throws(()=>helper.validateFoundationFile(new File([new Uint8Array(25*1024*1024+1)],"large.mp4",{type:"video/mp4"}),"audio"),/25 MB/);
+ assert.match(master,/MP4 files are supported/);
+});
+test("MP4 track parser checks lengths and rejects video-only or missing media payload",()=>{
+ const sound=mp4Fixture("soun"),video=mp4Fixture("vide","soun");
+ assert.deepEqual(helper.mp4TrackTypes(sound),["soun"]);assert.equal(helper.isAudioOnlyMp4(sound),true);
+ assert.deepEqual(helper.mp4TrackTypes(video),["vide","soun"]);assert.equal(helper.isAudioOnlyMp4(video),false);
+ assert.equal(helper.isAudioOnlyMp4(mp4Fixture("vide")),false);
+ assert.equal(helper.mp4TrackTypes(mp4Fixture()),null);
+ assert.equal(helper.mp4TrackTypes(sound.subarray(0,sound.length-1)),null);
+ assert.equal(helper.mp4TrackTypes(Buffer.from("not MP4")),null);
+ const corrupt=Buffer.from(sound);corrupt.writeUInt32BE(0xffffffff,0);assert.equal(helper.mp4TrackTypes(corrupt),null);
+});
+test("WAV encoder creates PCM16 RIFF with correct sample rate, channels and interleaved samples",()=>{
+ const buf={length:3,numberOfChannels:2,sampleRate:48000,getChannelData:i=>new Float32Array(i?[-1,0.5,1]:[0,1,-1])};
+ const out=Buffer.from(helper.encodeFoundationWav(buf));
+ assert.equal(out.toString("ascii",0,4),"RIFF");assert.equal(out.toString("ascii",8,12),"WAVE");assert.equal(out.readUInt16LE(20),1);assert.equal(out.readUInt16LE(22),2);assert.equal(out.readUInt32LE(24),48000);
+ assert.equal(out.readUInt32LE(40),12);assert.equal(out.length,56);assert.equal(out.readInt16LE(44),0);assert.equal(out.readInt16LE(46),-32768);assert.equal(out.readInt16LE(48),32767);assert.equal(out.readInt16LE(50),16384);
+ assert.throws(()=>helper.encodeFoundationWav({...buf,length:25*1024*1024}),/25 MB/);
+ assert.throws(()=>helper.encodeFoundationWav({...buf,numberOfChannels:3}),/mono or stereo/);
+ assert.throws(()=>helper.encodeFoundationWav({...buf,getChannelData:()=>new Float32Array([NaN,0,0])}),/Invalid decoded/);
+});
+test("audio-only MP4 uses existing M4A path byte-for-byte without browser decoding; MP4 with video extracts WAV locally",async()=>{
+ const {File}=require("node:buffer"),prior=global.OfflineAudioContext;
+ let decodeCalls=0;
+ global.OfflineAudioContext=class {async decodeAudioData(){decodeCalls++;return {length:2,numberOfChannels:1,sampleRate:48000,getChannelData:()=>new Float32Array([0.1,-0.1])};}};
+ try{
+  const original=mp4Fixture("soun");
+  const m4a=await helper.extractFoundationMp4(new File([original],"Name.MP4",{type:"video/mp4"}));
+  assert.equal(m4a.name,"Name.m4a");assert.equal(m4a.type,"audio/mp4");
+  assert.deepEqual(Buffer.from(await m4a.arrayBuffer()),original);assert.equal(decodeCalls,0);
+  const wav=await helper.extractFoundationMp4(new File([mp4Fixture("vide","soun")],"Name.mp4",{type:"video/mp4"}));
+  assert.equal(wav.name,"Name.wav");assert.equal(wav.type,"audio/wav");assert.equal(Buffer.from(await wav.arrayBuffer()).toString("ascii",8,12),"WAVE");assert.equal(decodeCalls,1);
+  await assert.rejects(helper.extractFoundationMp4(new File([mp4Fixture("vide")],"mute.mp4",{type:"video/mp4"})),/no readable audio track/);
+ }finally{global.OfflineAudioContext=prior;}
+});
+test("MP4 upload posts only extracted audio, preserves exact Cloudinary destination, no upload for failed decoding",async()=>{
+ const {File}=require("node:buffer"),prior=global.fetch,decoder=global.OfflineAudioContext,configured=process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
+ let requests=[];delete process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
+ global.OfflineAudioContext=class{async decodeAudioData(){return {length:1,numberOfChannels:1,sampleRate:48000,getChannelData:()=>new Float32Array([0.1])}}};
+ global.fetch=async (url,opts)=>{requests.push([url,opts]);return new Response(JSON.stringify({secure_url:"https://res.cloudinary.com/dgotesgcy/video/upload/v1/recording.wav",resource_type:"video"}),{headers:{"content-type":"application/json"}});};
+ try{
+  await helper.uploadFoundationFile(new File([mp4Fixture("vide","soun")],"Name.mp4",{type:"video/mp4"}),"audio");
+  const f=requests[0][1].body.get("file");assert.match(f.name,/\.wav$/);assert.equal(f.type,"audio/wav");assert.equal(Buffer.from(await f.arrayBuffer()).toString("ascii",8,12),"WAVE");
+  assert.equal(requests[0][0],"https://api.cloudinary.com/v1_1/dgotesgcy/video/upload");
+  const audio=mp4Fixture("soun");await helper.uploadFoundationFile(new File([audio],"Name.mp4",{type:"audio/mp4"}),"audio");
+  const m=requests[1][1].body.get("file");assert.match(m.name,/\.m4a$/);assert.deepEqual(Buffer.from(await m.arrayBuffer()),audio);
+  global.OfflineAudioContext=class{async decodeAudioData(){throw Error("codec");}};
+  await assert.rejects(helper.uploadFoundationFile(new File([mp4Fixture("vide","soun")],"bad.mp4",{type:"video/mp4"}),"audio"),/Could not extract/);
+  await assert.rejects(helper.uploadFoundationFile(new File([mp4Fixture("vide")],"mute.mp4",{type:"video/mp4"}),"audio"),/no readable audio track/);
+  assert.equal(requests.length,2);
+  const ac=new AbortController();ac.abort();
+  await assert.rejects(helper.uploadFoundationFile(new File([audio],"Name.mp4",{type:"audio/mp4"}),"audio",ac.signal),{name:"AbortError"});assert.equal(requests.length,2);
+ }finally{global.fetch=prior;global.OfflineAudioContext=decoder;if(configured===undefined)delete process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;else process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME=configured;}
+});
+test("MP4 or M4A delivery must contain only audio tracks; checksum is of actual delivered bytes",async()=>{
+ const prior=global.fetch,{createHash}=require("node:crypto"),bytes=mp4Fixture("soun");
+ try{
+  for(const ext of ["mp4","m4a"])for(const type of ["audio/mp4","video/mp4","application/octet-stream"]){
+   global.fetch=async()=>new Response(bytes,{headers:{"content-type":type}});
+   const url="https://res.cloudinary.com/dgotesgcy/video/upload/v1/recording."+ext;
+   assert.equal(await helper.verifyFoundationDelivery(url,"audio"),createHash("sha256").update(bytes).digest("hex"));
+  }
+  global.fetch=async()=>new Response(mp4Fixture("vide","soun"),{headers:{"content-type":"audio/mp4"}});
+  await assert.rejects(helper.verifyFoundationDelivery("https://res.cloudinary.com/dgotesgcy/video/upload/v1/bad.m4a","audio"),/not confirmed as audio-only/);
+  global.fetch=async()=>new Response("not a valid MP4",{headers:{"content-type":"application/octet-stream"}});
+  await assert.rejects(helper.verifyFoundationDelivery("https://res.cloudinary.com/dgotesgcy/video/upload/v1/bad.mp4","audio"),/not confirmed as audio-only/);
+ }finally{global.fetch=prior;}
+});
