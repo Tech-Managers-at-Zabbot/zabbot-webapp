@@ -123,7 +123,7 @@ export default function FoundationVocabulary(){
         <details className="sm:col-span-2"><summary className="cursor-pointer text-sm">Different meaning (optional)</summary><label className="block text-sm mt-2">Meaning distinction<input className={field} value={input.senseKey==="general"?"":input.senseKey} placeholder="Leave blank for ordinary meaning" onChange={e=>update("senseKey",e.target.value||"general")}/></label></details>
       </fieldset>
       {detail?.word.status!=="archived"&&<>
-        <h4 className="font-semibold">Media</h4><p className="text-sm">Choose files (up to 25 MB each). One validated pronunciation recording is required for approval; both voices are encouraged.</p>
+        <h4 className="font-semibold">Media</h4><p className="text-sm">Choose files (up to 25 MB each). MP4 files are supported; only the pronunciation audio is uploaded. One validated recording is required for approval; both voices are encouraged.</p>
         <div className="grid md:grid-cols-3 gap-3">{slots.map(slot=><MediaSlot key={editorKey+"-"+slot.key} slot={slot} languageId={input.languageId} selection={pending[slot.key]} disabled={busy} onSelect={s=>select(slot.key,s)}/>)}</div>
         <button type="button" className={primary+" w-full"} disabled={busy} onClick={()=>void saveWord()}>{busy&&progress?progress:"Save Word"}</button>
         {progress&&<p role="status" className="text-sm">{progress}</p>}
@@ -144,4 +144,5 @@ export default function FoundationVocabulary(){
     </div>}
   </section>;
 }
+
 
