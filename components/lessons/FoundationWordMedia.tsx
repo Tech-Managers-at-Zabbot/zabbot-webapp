@@ -41,9 +41,9 @@ export function FoundationWordImage({word,compact=false}:{word:FoundationWord;co
   return image?<ImagePreview key={image.id+"|"+image.url} image={image} gloss={word.englishGloss} compact={compact}/>:null;
 }
 
-// Each selected recording has its own mount, state, and cancellation token.
+// Each player has its own mount, state, and cancellation token.
 // Native play/pause events remain authoritative when other Bite audio pauses it.
-function PronunciationPlayer({recording,label,breakdown,onPlay}:{recording:FoundationMedia;label:string;breakdown:boolean;onPlay?:(audio:HTMLAudioElement)=>void}){
+function PronunciationPlayer({recording,label,breakdown,onPlay,randomRecordings}:{recording:FoundationMedia;label:string;breakdown:boolean;onPlay?:(audio:HTMLAudioElement)=>void;randomRecordings?:FoundationMedia[]}){
   const audioRef=useRef<HTMLAudioElement|null>(null);
   const attempt=useRef(0);
   const [playing,setPlaying]=useState(false);
@@ -60,7 +60,14 @@ function PronunciationPlayer({recording,label,breakdown,onPlay}:{recording:Found
     if(!audio)return;
     if(playing||pending||!audio.paused){audio.pause();stop();return;}
     setError(false);
-    if(audio.error)audio.load();
+    // Choose on the user gesture, not on a render/refetch. Keep the same
+    // audio element so playback coordination and browser gesture rules hold.
+    if(randomRecordings?.length){
+      const chosen=randomRecordings[Math.floor(Math.random()*randomRecordings.length)];
+      if(audio.src!==chosen.url)audio.src=chosen.url;
+      else if(audio.error)audio.load();
+      if(audio.currentTime>0)audio.currentTime=0;
+    }else if(audio.error)audio.load();
     const request=++attempt.current;
     setPending(true);
     try{
@@ -78,8 +85,8 @@ function PronunciationPlayer({recording,label,breakdown,onPlay}:{recording:Found
     </button>
     <audio ref={audioRef} src={recording.url} preload="none" hidden data-word-breakdown-audio={breakdown?"true":undefined}
       aria-label={label} onPlay={e=>{setPlaying(true);setPending(false);setError(false);onPlay?.(e.currentTarget);}}
-      onPause={stop} onEnded={stop} onError={()=>{stop();setError(true);}}/>
-    {error&&<p role="status" className="basis-full text-xs text-red-700">Recording could not be played. Try again or choose another voice.</p>}
+      onPause={e=>{if(e.currentTarget.paused)stop();}} onEnded={stop} onError={()=>{stop();setError(true);}}/>
+    {error&&<p role="status" className="basis-full text-xs text-red-700">{breakdown?"Recording could not be played. Try again.":"Recording could not be played. Try again or choose another voice."}</p>}
   </>;
 }
 
@@ -88,6 +95,11 @@ export function FoundationWordPronunciation({word,breakdown=false,onPlay,baseWor
   const [selected,setSelected]=useState(recordings[0]?.id??"");
   const recording=recordings.find(m=>m.id===selected)??recordings[0];
   if(!recording)return null;
+  const wordLabel=(baseWord?"base word ":"")+"pronunciation of "+word.yorubaText;
+  if(breakdown)return <div className="flex flex-wrap items-center gap-2 min-w-0">
+    <PronunciationPlayer key={JSON.stringify(recordings.map(m=>[m.id,m.url]))} recording={recordings[0]} randomRecordings={recordings} label={wordLabel} breakdown onPlay={onPlay}/>
+    {baseWord&&<span className="text-xs text-[#713C14]">Base word pronunciation</span>}
+  </div>;
   const label=(baseWord?"base word ":"")+"pronunciation of "+word.yorubaText+", "+voiceLabel(recording.voice);
   return <div className={"flex flex-wrap items-center gap-2 min-w-0 "+(breakdown?"":"justify-center")}>
     <PronunciationPlayer key={recording.id+"|"+recording.url} recording={recording} label={label} breakdown={breakdown} onPlay={onPlay}/>

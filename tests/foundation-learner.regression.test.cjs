@@ -46,10 +46,10 @@ test("breakdown uses scoped GET, distinct cache key, and normal Bite placement w
  assert.match(normal,/!content.isGrammarRule && typeof content.lessonId/);assert.match(normal,/<UnderstandWords key=\{content.lessonId\+":"\+content.id\}/);
  assert.ok(normal.indexOf("<OptionalBiteGuide")<normal.indexOf("<UnderstandWords"));
  assert.match(breakdownUi,/Understand the Words/);assert.match(breakdownUi,/Base word:/);assert.match(breakdownUi,/contextGloss\|\|word.englishGloss/);
- assert.match(breakdownUi,/query.isSuccess&&!query.isFetching/);assert.match(breakdownUi,/gcTime:0/);assert.match(breakdownUi,/aria-expanded=\{open\}/);assert.match(breakdownUi,/<FoundationWordPronunciation word=\{word\} breakdown/);assert.match(sharedMedia,/preload="none"/);assert.match(sharedMedia,/audio\?\.pause\(\)/);
+ assert.match(breakdownUi,/query.isSuccess\?query.data:undefined/);assert.match(breakdownUi,/gcTime:0/);assert.match(breakdownUi,/aria-expanded=\{open\}/);assert.match(breakdownUi,/<FoundationWordPronunciation word=\{word\} breakdown/);assert.match(sharedMedia,/preload="none"/);assert.match(sharedMedia,/audio\?\.pause\(\)/);
  assert.doesNotMatch(breakdownUi,/useLessonContext|useMutation|localStorage|sessionStorage|awardPoints|completeGoal|autoPlay/i);
 });
-test("breakdown dropdown only renders eligible words, opens on demand, hides stale/audio on collapse and denial",()=>{
+test("breakdown keeps open and closed state during same-scope refetch, removes rows on failure or denial",()=>{
  let user={id:"u",role:"user"},state="granted",slots=[],cursor=0,queryValue={isSuccess:true,isFetching:false,data:[]},refetches=0;
  const element=(type,props)=>({type,props});
  const react={useState:initial=>{const i=cursor++;if(!(i in slots))slots[i]=initial;return[slots[i],v=>slots[i]=typeof v==="function"?v(slots[i]):v];},useEffect:()=>{},useId:()=>"panel",useRef:()=>({current:null})};
@@ -59,10 +59,22 @@ test("breakdown dropdown only renders eligible words, opens on demand, hides sta
  assert.equal(tree(),null);state="denied";queryValue={isSuccess:true,isFetching:false,data:[breakdownWord]};assert.equal(tree(),null);
  state="granted";let view=tree();let toggle=nodes(view).find(n=>n?.type==="button"&&n.props["aria-expanded"]===false);assert.ok(toggle);
  assert.ok(!nodes(view).some(n=>n?.type?.name==="BreakdownRow"));toggle.props.onClick();assert.equal(refetches,1);
- queryValue={isSuccess:true,isFetching:true,data:[breakdownWord]};view=tree();assert.ok(nodes(view).includes("Checking word breakdown…"));assert.ok(!nodes(view).some(n=>n?.type?.name==="BreakdownRow"));
+ queryValue={isSuccess:true,isFetching:true,data:[breakdownWord]};view=tree();
+ assert.ok(!nodes(view).includes("Checking word breakdown…"));assert.ok(nodes(view).some(n=>n?.type?.name==="BreakdownRow"));
+ assert.ok(nodes(view).some(n=>n?.type==="button"&&n.props["aria-expanded"]===true));
+ queryValue={isSuccess:false,isError:true,isFetching:false,data:[breakdownWord]};view=tree();
+ assert.ok(nodes(view).includes("Word breakdown is unavailable. You can still continue this Bite."));
+ assert.ok(!nodes(view).some(n=>n?.type?.name==="BreakdownRow"));
+ queryValue={isSuccess:false,isError:true,isFetching:true,data:[breakdownWord]};view=tree();
+ assert.ok(!nodes(view).some(n=>n?.type?.name==="BreakdownRow"));
  queryValue={isSuccess:true,isFetching:false,data:[breakdownWord]};view=tree();assert.ok(nodes(view).some(n=>n?.type?.name==="BreakdownRow"));
  toggle=nodes(view).find(n=>n?.type==="button"&&n.props["aria-expanded"]===true);toggle.props.onClick();assert.ok(!nodes(tree()).some(n=>n?.type?.name==="BreakdownRow"));
- user={id:"",role:"user"};assert.equal(tree(),null);
+ queryValue={isSuccess:true,isFetching:true,data:[breakdownWord]};view=tree();
+ assert.ok(nodes(view).some(n=>n?.type==="button"&&n.props["aria-expanded"]===false));
+ assert.ok(!nodes(view).some(n=>n?.type?.name==="BreakdownRow"));
+ queryValue={isSuccess:true,isFetching:false,data:[]};assert.equal(tree(),null);
+ state="denied";queryValue={isSuccess:true,isFetching:false,data:[breakdownWord]};assert.equal(tree(),null);
+ state="granted";user={id:"",role:"user"};assert.equal(tree(),null);
 });
 
 test("breakdown audio pauses audible Bite media and other breakdown recordings without stopping muted animation",()=>{
@@ -71,7 +83,9 @@ test("breakdown audio pauses audible Bite media and other breakdown recordings w
  lib.coordinateBiteBreakdownPlayback(a,[main,dialogue,motion,a,b]);
  assert.equal(main.paused,true);assert.equal(dialogue.paused,true);assert.equal(b.paused,true);assert.equal(a.paused,false);assert.equal(motion.paused,false);
  main.paused=false;lib.coordinateBiteBreakdownPlayback(main,[main,a,motion]);assert.equal(a.paused,true);assert.equal(motion.paused,false);
- assert.match(breakdownUi,/Show phonetic pronunciation/);
+ assert.doesNotMatch(breakdownUi,/phoneticGuide|Show phonetic pronunciation/);
+ assert.match(normal,/<OptionalBiteGuide/);
+ assert.match(ui,/Show phonetic pronunciation/);
  assert.match(normal,/onPlayCapture/);
  const renderer=read("components/lessons/MediaRendererComponent.tsx");assert.match(renderer,/audio.addEventListener\('pause', handleAudioEnd\)/);
 });
@@ -117,15 +131,15 @@ test("practice picture remains prominent and both views use the shared compact m
  assert.match(breakdownUi,/<FoundationWordPronunciation word=\{word\} breakdown/);
  assert.doesNotMatch(sharedMedia,/<audio[^>]*\bcontrols\b/);
 });
-test("voice selector is conditional; change selects exact approved recording and remounts player",()=>{
+test("standalone practice retains conditional voice selector and exact approved recording",()=>{
  const h=mediaHarness(),C=h.components.FoundationWordPronunciation;
  const male={...audio,id:"m",voice:"male",url:audio.url+"2"};
- let tree=h.render(C,{word,breakdown:true});
+ let tree=h.render(C,{word,breakdown:false});
  assert.ok(!h.nodes(tree).some(n=>n?.type==="select"));
- tree=h.render(C,{word:{...word,media:[audio,male]},breakdown:true});
+ tree=h.render(C,{word:{...word,media:[audio,male]},breakdown:false});
  const select=h.nodes(tree).find(n=>n?.type==="select");assert.equal(select.props.value,"a");
  assert.deepEqual(h.nodes(select).filter(n=>n?.type==="option").map(n=>n.props.children[0]),["Female voice","Male voice"]);
- select.props.onChange({target:{value:"m"}});tree=h.render(C,{word:{...word,media:[audio,male]},breakdown:true});
+ select.props.onChange({target:{value:"m"}});tree=h.render(C,{word:{...word,media:[audio,male]},breakdown:false});
  const player=h.nodes(tree).find(n=>typeof n?.type==="function"&&n.type.name==="PronunciationPlayer");assert.equal(player.props.recording.url,male.url);assert.equal(player.key,"m|"+male.url);
 });
 test("speaker plays on user click, pause/end reset the icon, and rejected playback shows an error",async()=>{
@@ -142,6 +156,37 @@ test("speaker plays on user click, pause/end reset the icon, and rejected playba
  tree=j.render(childNode.type,childNode.props);click=j.nodes(tree).find(n=>n?.type==="button");assert.match(click.props["aria-label"],/^Play /);
  audioEl.props.onEnded();tree=j.render(childNode.type,childNode.props);assert.match(j.nodes(tree).find(n=>n?.type==="button").props["aria-label"],/^Play /);
  reject=true;click.props.onClick();await Promise.resolve();await Promise.resolve();
- tree=j.render(childNode.type,childNode.props);assert.ok(j.nodes(tree).includes("Recording could not be played. Try again or choose another voice."));
+ tree=j.render(childNode.type,childNode.props);assert.ok(j.nodes(tree).includes("Recording could not be played. Try again."));
  j.cleanup();assert.equal(pauses,2);
+});
+
+test("breakdown renders only one unlabeled-by-gender speaker, and chooses an approved recording on each new play", async()=>{
+ const h=mediaHarness(), C=h.components.FoundationWordPronunciation;
+ const male={...audio,id:"m",voice:"male",url:audio.url+"2"};
+ const both={...word,media:[audio,male,image]};
+ for(const w of [word,both,{...word,media:[male]}]){
+   h.reset();const view=h.render(C,{word:w,breakdown:true});
+   assert.ok(!h.nodes(view).some(n=>n?.type==="select"||n?.type==="option"));
+   assert.ok(!h.nodes(view).some(n=>typeof n==="string"&&/female voice|male voice/i.test(n)));
+   const player=h.nodes(view).find(n=>n?.type?.name==="PronunciationPlayer");
+   h.reset();const tree=h.render(player.type,player.props);
+   assert.equal(h.nodes(tree).filter(n=>n?.type==="button").length,1);
+   assert.equal(h.nodes(tree).find(n=>n?.type==="button").props["aria-label"],"Play pronunciation of Ilé");
+ }
+ h.reset();const parent=h.render(C,{word:both,breakdown:true});
+ const player=h.nodes(parent).find(n=>n?.type?.name==="PronunciationPlayer");h.reset();
+ let tree=h.render(player.type,player.props);
+ const played=[];
+ const fake={src:audio.url,paused:true,currentTime:0,error:null,play(){played.push(this.src);this.paused=false;return Promise.resolve();},pause(){this.paused=true;},load(){}};
+ const audioEl=h.nodes(tree).find(n=>n?.type==="audio");audioEl.props.ref.current=fake;
+ const original=Math.random;
+ try{
+   for(const random of [0,0.99,0.99,0]){
+     Math.random=()=>random;
+     h.nodes(tree).find(n=>n?.type==="button").props.onClick();
+     await Promise.resolve();await Promise.resolve();
+     fake.paused=true;audioEl.props.onEnded();tree=h.render(player.type,player.props);
+   }
+   assert.deepEqual(played,[audio.url,male.url,male.url,audio.url]);
+ }finally{Math.random=original;h.cleanup();}
 });
