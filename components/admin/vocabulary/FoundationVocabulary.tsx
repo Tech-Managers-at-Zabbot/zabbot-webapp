@@ -1,7 +1,7 @@
 "use client";
 import React,{useEffect,useRef,useState} from "react";
 import {mediaAccept,normalizeFoundationTones,uploadFoundationFile,verifyFoundationDelivery,validateFoundationFile} from "@/lib/lessons/foundationAdminMedia";
-import {foundation,foundationError,type Detail,type Word,type WordInput,type MediaInput,type MediaCandidate,type WordStatus,type MediaStatus} from "@/services/generalApi/lessons/foundation";
+import {foundation,foundationError,type Detail,type Word,type WordInput,type MediaCandidate,type WordStatus,type MediaStatus} from "@/services/generalApi/lessons/foundation";
 const field="w-full rounded border border-gray-300 bg-white p-2 text-sm";
 const btn="rounded border border-gray-300 px-3 py-2 text-sm disabled:opacity-50";
 const primary=btn+" bg-[#012657] text-white";
