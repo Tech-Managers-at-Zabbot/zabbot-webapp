@@ -13,7 +13,7 @@ export type Context = { parent:{id:string; title:string; languageId:string; enab
 const base="/lessons/admin/foundation";
 export const foundation = {
   languages: async()=> (await axiosInstance.get<{data:{id:string;title:string}[]}>(base+"/languages")).data.data,
-  words: async(q:string,languageId:string,page=1,signal?:AbortSignal)=> (await axiosInstance.get<{data:{items:Word[];total:number;page:number}}>(base+"/words",{params:{q,languageId:languageId||undefined,page},signal})).data.data,
+  words: async(q:string,languageId:string,page=1,signal?:AbortSignal,includeArchived=false)=> (await axiosInstance.get<{data:{items:Word[];total:number;page:number}}>(base+"/words",{params:{q,languageId:languageId||undefined,page,includeArchived:includeArchived?"true":undefined},signal})).data.data,
   mediaSources: async(languageId:string,kind:MediaInput["kind"],voice:string,q:string)=> (await axiosInstance.get<{data:MediaCandidate[]}>(base+"/media-sources",{params:{languageId,kind,voice,q}})).data.data,
   detail: async(id:string)=> (await axiosInstance.get<{data:Detail}>(base+"/words/"+id)).data.data,
   create: async(input:WordInput)=> (await axiosInstance.post<{data:Detail}>(base+"/words",input)).data.data,
@@ -28,4 +28,5 @@ export function foundationError(e:unknown):string {
   const error=e as {response?:{data?:{message?:string}};message?:string};
   return error?.response?.data?.message || error?.message || "Unable to complete request.";
 }
+
 

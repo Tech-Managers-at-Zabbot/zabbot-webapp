@@ -90,3 +90,16 @@ test("Cloudinary WebM delivery verifies audio-only tracks and hashes actual byte
   await assert.rejects(helper.verifyFoundationDelivery(url,"audio"),/unexpected media type/);
  }finally{global.fetch=prior;}
 });
+
+
+test("catalogue excludes archived by default, supports explicit toggle and closes archived editor",async()=>{
+ calls=[];await api.words("house","lang",1);await api.words("house","lang",1,undefined,true);
+ assert.equal(calls[0].config.params.includeArchived,undefined);
+ assert.equal(calls[1].config.params.includeArchived,"true");
+ assert.match(master,/useState\(false\);\s*const \[detail/);
+ assert.match(master,/Show archived words/);
+ assert.match(master,/foundation.words\(q,language,page,abort.signal,includeArchived\)/);
+ assert.match(master,/d.word.status==="archived"&&!includeArchived/);
+ assert.match(master,/setItems\(old=>old.filter\(w=>w.id!==d.word.id\)\)/);
+ assert.match(master,/Math.ceil\(r.total\/25\)/);
+});

@@ -46,12 +46,13 @@ function MediaSlot({slot,languageId,selection,disabled,onSelect}:{slot:Slot;lang
 export default function FoundationVocabulary(){
   const [languages,setLanguages]=useState<{id:string;title:string}[]>([]),[language,setLanguage]=useState("");
   const [q,setQ]=useState(""),[page,setPage]=useState(1),[items,setItems]=useState<Word[]>([]),[total,setTotal]=useState(0),[refresh,setRefresh]=useState(0);
+  const [includeArchived,setIncludeArchived]=useState(false);
   const [detail,setDetail]=useState<Detail|null>(null),[input,setInput]=useState<WordInput|null>(null),[toneText,setToneText]=useState("");
   const [pending,setPending]=useState<Pending>({}),[editorKey,setEditorKey]=useState(0),[reviews,setReviews]=useState<Record<string,boolean>>({}),[wordReviewed,setWordReviewed]=useState(false);
   const [busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[progress,setProgress]=useState("");
   const saving=useRef(false);
   useEffect(()=>{foundation.languages().then(setLanguages).catch(e=>setError(foundationError(e)));},[]);
-  useEffect(()=>{const abort=new AbortController();foundation.words(q,language,page,abort.signal).then(r=>{setItems(r.items);setTotal(r.total);}).catch(e=>{if(!abort.signal.aborted)setError(foundationError(e));});return()=>abort.abort();},[q,language,page,refresh]);
+  useEffect(()=>{const abort=new AbortController();foundation.words(q,language,page,abort.signal,includeArchived).then(r=>{if(abort.signal.aborted)return;setItems(r.items);setTotal(r.total);if(page>1&&(page-1)*25>=r.total)setPage(Math.max(1,Math.ceil(r.total/25)));}).catch(e=>{if(!abort.signal.aborted)setError(foundationError(e));});return()=>abort.abort();},[q,language,page,refresh,includeArchived]);
   const show=(d:Detail)=>{setDetail(d);setInput(d.word);setToneText(d.word.tones.join(" "));setReviews({});setWordReviewed(false);};
   const reset=()=>{setPending({});setEditorKey(k=>k+1);setReviews({});setWordReviewed(false);setError("");setNotice("");};
   const update=(key:keyof WordInput,value:string)=>{setInput(i=>i?{...i,[key]:value}:i);setWordReviewed(false);};
@@ -60,7 +61,7 @@ export default function FoundationVocabulary(){
   const hasPending=slots.some(s=>!!pending[s.key]);
   const perform=async(fn:()=>Promise<Detail>,message:string)=>{
     if(saving.current)return;saving.current=true;setBusy(true);setError("");setNotice("");
-    try{show(await fn());setRefresh(n=>n+1);setNotice(message);}catch(e){setError(foundationError(e));}finally{saving.current=false;setBusy(false);}
+    try{const d=await fn();if(d.word.status==="archived"&&!includeArchived){setDetail(null);setInput(null);setToneText("");setItems(old=>old.filter(w=>w.id!==d.word.id));}else show(d);setRefresh(n=>n+1);setNotice(message);}catch(e){setError(foundationError(e));}finally{saving.current=false;setBusy(false);}
   };
   const saveWord=async()=>{
     if(!input||saving.current)return;
@@ -98,7 +99,7 @@ export default function FoundationVocabulary(){
     }catch(e){setError((activeSlot?"Word saved; "+activeSlot+" was not confirmed as attached. Select Save Word to retry. ":saved?"Existing word retained. ":"")+foundationError(e));}
     finally{setProgress("");setBusy(false);saving.current=false;}
   };
-  const status=(s:WordStatus)=>{if(!detail)return;if(s==="archived"&&!window.confirm("Archive this word? Existing records are retained."))return;void perform(()=>foundation.wordStatus(detail.word.id,s,detail.word.version,s==="approved"?"ADMIN confirmed spelling, English meaning, tonal indicators and at least one approved pronunciation recording.":""),"Word status saved.");};
+  const status=(s:WordStatus)=>{if(!detail)return;if(s==="archived"&&!window.confirm("Archive this word? Existing records are retained."))return;void perform(()=>foundation.wordStatus(detail.word.id,s,detail.word.version,s==="approved"?"ADMIN confirmed spelling, English meaning, tonal indicators and at least one approved pronunciation recording.":""),s==="archived"?"Word archived. It is hidden from the default catalogue.":"Word status saved.");};
   const mediaStatus=(id:string,version:number,s:MediaStatus)=>{if(!detail)return;if(s==="rejected"&&!window.confirm("Confirm that you reviewed this media and found it unsuitable. Reject it? The record is retained."))return;void perform(()=>foundation.mediaStatus(detail.word.id,id,s,version,s==="approved"?"ADMIN confirmed the media was previewed and matches the word, including the selected voice where applicable.":s==="rejected"?"ADMIN reviewed and rejected the media as unsuitable.":""),"Media review saved.");};
   const canLeave=()=>!(dirty||hasPending)||window.confirm("Discard unsaved edits or selected files?");
   return <section className="relative z-20 bg-white rounded-lg shadow-sm p-4 sm:p-6 text-[#012657] space-y-4">
@@ -106,6 +107,7 @@ export default function FoundationVocabulary(){
     <p className="text-sm">Manage reusable words and pronunciation recordings.</p>
     {error&&<p role="alert" className="text-red-700 text-sm">{error}</p>}{notice&&<p role="status" className="text-green-700 text-sm">{notice}</p>}
     <div className="grid sm:grid-cols-2 gap-2"><label className="text-sm">Search<input className={field} value={q} onChange={e=>{setQ(e.target.value);setPage(1);}} placeholder="English or Yorùbá"/></label><label className="text-sm">Language<select className={field} value={language} onChange={e=>{setLanguage(e.target.value);setPage(1);}}><option value="">All languages</option>{languages.map(l=><option key={l.id} value={l.id}>{l.title}</option>)}</select></label></div>
+    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={includeArchived} disabled={busy} onChange={e=>{const checked=e.target.checked;setIncludeArchived(checked);setPage(1);if(!checked){setItems(old=>old.filter(w=>w.status!=="archived"));if(detail?.word.status==="archived"){setDetail(null);setInput(null);setToneText("");}}}}/>Show archived words</label>
     <div className="overflow-x-auto"><table className="w-full text-sm text-left"><thead><tr><th className="p-2">Yorùbá</th><th>English</th><th>Language</th><th>Status</th><th>Steps</th><th></th></tr></thead><tbody>{items.map(w=><tr key={w.id} className="border-t"><td className="p-2">{w.yorubaText}</td><td>{w.englishGloss}{w.senseKey!=="general"?" ("+w.senseKey+")":""}</td><td>{languages.find(l=>l.id===w.languageId)?.title||"—"}</td><td>{w.status}</td><td>{w.stepCount}</td><td><button type="button" className={btn} disabled={busy} onClick={()=>{if(!canLeave())return;reset();void perform(()=>foundation.detail(w.id),"");}}>Manage</button></td></tr>)}</tbody></table></div>
     {!items.length&&<p className="text-sm">No foundation words found.</p>}
     <div className="flex gap-2 items-center text-sm"><button type="button" className={btn} disabled={page===1} onClick={()=>setPage(p=>p-1)}>Previous</button><span>{total} words · page {page}</span><button type="button" className={btn} disabled={page*25>=total} onClick={()=>setPage(p=>p+1)}>Next</button></div>
@@ -142,3 +144,4 @@ export default function FoundationVocabulary(){
     </div>}
   </section>;
 }
+
