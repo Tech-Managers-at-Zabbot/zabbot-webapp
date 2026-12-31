@@ -4,18 +4,19 @@ function load(file,stubs={}){const r=ts.transpileModule(read(file),{compilerOpti
 const tones=load("lib/lessons/yorubaPronunciation.ts"),lib=load("lib/lessons/foundationVocabulary.ts",{"./yorubaPronunciation":tones});
 const audio={id:"a",kind:"audio",voice:"female",url:"https://res.cloudinary.com/dgotesgcy/video/upload/v1/ile.mp3"};
 const word={id:"w",yorubaText:"Ilé",englishGloss:"House",tones:["Re","Mi"],displayOrder:1,phoneticGuide:"ee-leh",media:[audio]};
+const sharedMedia=read("components/lessons/FoundationWordMedia.tsx"),mediaStubs={FoundationWordImage:()=>null,FoundationWordPronunciation:()=>null};
 const page=read("app/lesson/[courseId]/[lessonId]/learn-intro/page.tsx"),ui=read("components/lessons/FoundationVocabulary.tsx");
 test("accept one validated recording, both validated voices, optional image, sort by assignment",()=>{const word2={...word,id:"w2",displayOrder:2,media:[audio,{...audio,id:"m",voice:"male",url:audio.url+"2"}]};assert.deepEqual(lib.parseFoundationResponse({lessonId:"step",words:[word2,word]},"step"),[word,word2]);assert.deepEqual(lib.parseFoundationResponse({lessonId:"step",words:[]},"step"),[]);});
 test("reject wrong Step, malformed media, missing audio, duplicate positions/IDs and invalid tones",()=>{for(const value of [{lessonId:"wrong",words:[word]},{lessonId:"step",words:[{...word,media:[]}]},{lessonId:"step",words:[{...word,media:[{...audio,url:"https://evil.example/a.mp3"}]}]},{lessonId:"step",words:[word,word]},{lessonId:"step",words:[{...word,tones:["Mi","Bad"]}]}])assert.throws(()=>lib.parseFoundationResponse(value,"step"));});
 test("only align approved tones when consistent with spelling; preserve diacritics",()=>{const p=lib.alignedFoundationTones(word);assert.equal(p.words.flat().map(l=>l.text).join(""),"Ilé");assert.equal(p.words.flat().filter(l=>l.tone).map(l=>l.tone).join(" "),"Re Mi");assert.equal(lib.alignedFoundationTones({...word,tones:["Mi","Re"]}),null);const p2=lib.alignedFoundationTones({...word,yorubaText:"Ọmọ",tones:["Re","Re"]});assert.equal(p2.words.flat().map(l=>l.text).join(""),"Ọmọ");});
 test("API GET uses exact lesson ID and abort signal, no writes",async()=>{let request;const api=load("services/generalApi/lessons/foundationLearner.ts",{"../../axiosInstance":{get:async(url,options)=>{request={url,options};return{data:{data:{lessonId:"step",words:[word]}}};}},"@/lib/lessons/foundationVocabulary":lib});const signal=new AbortController().signal;assert.deepEqual(await api.getLearnerFoundationVocabulary("step",signal),[word]);assert.deepEqual(request,{url:"/lessons/lessons/step/foundation-vocabulary",options:{signal}});});
 test("query keys isolate identity, Step and entitlement; UI hides unapproved/stale data and revalidates",()=>{assert.notDeepEqual(lib.foundationQueryKey("a","s","granted"),lib.foundationQueryKey("b","s","granted"));assert.notDeepEqual(lib.foundationQueryKey("a","s","granted"),lib.foundationQueryKey("a","other","granted"));assert.notDeepEqual(lib.foundationQueryKey("a","s","granted"),lib.foundationQueryKey("a","s","denied"));assert.match(ui,/gcTime:0/);assert.match(ui,/query\.isSuccess&&!query\.isFetching/);assert.match(ui,/if\(!open&&!words\?\.length\)return null/);assert.match(ui,/refetchOnWindowFocus:"always"/);assert.match(ui,/refetchInterval:open\?30000:false/);});
-test("optional intro component leaves existing Start Now unchanged and never writes progress/points",()=>{assert.match(page,/<FoundationVocabulary key=\{lesson.id\} lessonId=\{lesson.id\}/);assert.match(page,/Start Now/);assert.match(page,/router.push\(`\/lesson\/\$\{lesson\?\.courseId\}\/\$\{lesson\?\.id\}`\)/);assert.match(ui,/Skip practice/);assert.match(ui,/Finish practice/);assert.match(ui,/Back to Step/);assert.doesNotMatch(ui,/useLessonContext|useMutation|localStorage|sessionStorage|awardPoints|completeGoal|autoPlay/i);assert.match(ui,/<audio key=.*preload="none"/);assert.match(ui,/element\?\.pause\(\)/);assert.match(ui,/audioRef\.current\?\.pause\(\)/);});
+test("optional intro component leaves existing Start Now unchanged and never writes progress/points",()=>{assert.match(page,/<FoundationVocabulary key=\{lesson.id\} lessonId=\{lesson.id\}/);assert.match(page,/Start Now/);assert.match(page,/router.push\(`\/lesson\/\$\{lesson\?\.courseId\}\/\$\{lesson\?\.id\}`\)/);assert.match(ui,/Skip practice/);assert.match(ui,/Finish practice/);assert.match(ui,/Back to Step/);assert.doesNotMatch(ui,/useLessonContext|useMutation|localStorage|sessionStorage|awardPoints|completeGoal|autoPlay/i);assert.match(ui,/<FoundationWordPronunciation word=\{word\}/);assert.match(sharedMedia,/<audio ref=.*preload="none"/);assert.match(sharedMedia,/audio\?\.pause\(\)/);assert.match(sharedMedia,/key=\{recording.id\+"\|"\+recording.url\}/);});
 test("rendered optional tile is absent for no eligible words/denied learner, and never renders cached media during refetch",()=>{
  let user={id:"u",role:"user"},state="granted",slots=[],cursor=0,queryValue={isSuccess:true,isFetching:false,data:[]},refetches=0;
  const element=(type,props)=>({type,props});
  const react={useState:initial=>{const i=cursor++;if(!(i in slots))slots[i]=initial;return[slots[i],v=>slots[i]=typeof v==="function"?v(slots[i]):v];},useEffect:()=>{},useId:()=>"heading",useRef:()=>({current:null})};
- const Component=load("components/lessons/FoundationVocabulary.tsx",{"react":react,"react/jsx-runtime":{jsx:element,jsxs:element},"@tanstack/react-query":{useQuery:()=>({...queryValue,refetch:()=>{refetches++;}})},"@/contexts/UserContext":{useUser:()=>({userDetails:user})},"@/lib/subscription-gating/useSubscriptionEntitlement":{useSubscriptionEntitlement:()=>({state,entitlement:null})},"@/lib/subscription-gating/freePreview":{isFreePreviewLesson:id=>id==="free"},"@/lib/lessons/foundationVocabulary":lib,"@/services/generalApi/lessons/foundationLearner":{getLearnerFoundationVocabulary:()=>{throw Error("No network");}}}).default;
+ const Component=load("components/lessons/FoundationVocabulary.tsx",{"./FoundationWordMedia":mediaStubs,"react":react,"react/jsx-runtime":{jsx:element,jsxs:element},"@tanstack/react-query":{useQuery:()=>({...queryValue,refetch:()=>{refetches++;}})},"@/contexts/UserContext":{useUser:()=>({userDetails:user})},"@/lib/subscription-gating/useSubscriptionEntitlement":{useSubscriptionEntitlement:()=>({state,entitlement:null})},"@/lib/subscription-gating/freePreview":{isFreePreviewLesson:id=>id==="free"},"@/lib/lessons/foundationVocabulary":lib,"@/services/generalApi/lessons/foundationLearner":{getLearnerFoundationVocabulary:()=>{throw Error("No network");}}}).default;
  const tree=()=>{cursor=0;const wrapper=Component({lessonId:"premium"});return wrapper?wrapper.type(wrapper.props):null;};
  const nodes=x=>x==null||typeof x==="boolean"?[]:Array.isArray(x)?x.flatMap(nodes):typeof x==="string"||typeof x==="number"?[x]:[x,...nodes(x.props?.children)];
  assert.equal(tree(),null);
@@ -45,14 +46,14 @@ test("breakdown uses scoped GET, distinct cache key, and normal Bite placement w
  assert.match(normal,/!content.isGrammarRule && typeof content.lessonId/);assert.match(normal,/<UnderstandWords key=\{content.lessonId\+":"\+content.id\}/);
  assert.ok(normal.indexOf("<OptionalBiteGuide")<normal.indexOf("<UnderstandWords"));
  assert.match(breakdownUi,/Understand the Words/);assert.match(breakdownUi,/Base word:/);assert.match(breakdownUi,/contextGloss\|\|word.englishGloss/);
- assert.match(breakdownUi,/query.isSuccess&&!query.isFetching/);assert.match(breakdownUi,/gcTime:0/);assert.match(breakdownUi,/aria-expanded=\{open\}/);assert.match(breakdownUi,/preload="none"/);assert.match(breakdownUi,/audio\?\.pause\(\)/);
+ assert.match(breakdownUi,/query.isSuccess&&!query.isFetching/);assert.match(breakdownUi,/gcTime:0/);assert.match(breakdownUi,/aria-expanded=\{open\}/);assert.match(breakdownUi,/<FoundationWordPronunciation word=\{word\} breakdown/);assert.match(sharedMedia,/preload="none"/);assert.match(sharedMedia,/audio\?\.pause\(\)/);
  assert.doesNotMatch(breakdownUi,/useLessonContext|useMutation|localStorage|sessionStorage|awardPoints|completeGoal|autoPlay/i);
 });
 test("breakdown dropdown only renders eligible words, opens on demand, hides stale/audio on collapse and denial",()=>{
  let user={id:"u",role:"user"},state="granted",slots=[],cursor=0,queryValue={isSuccess:true,isFetching:false,data:[]},refetches=0;
  const element=(type,props)=>({type,props});
  const react={useState:initial=>{const i=cursor++;if(!(i in slots))slots[i]=initial;return[slots[i],v=>slots[i]=typeof v==="function"?v(slots[i]):v];},useEffect:()=>{},useId:()=>"panel",useRef:()=>({current:null})};
- const Component=load("components/lessons/UnderstandWords.tsx",{"react":react,"react/jsx-runtime":{jsx:element,jsxs:element},"@tanstack/react-query":{useQuery:()=>({...queryValue,refetch:()=>{refetches++;}})},"@/contexts/UserContext":{useUser:()=>({userDetails:user})},"@/lib/subscription-gating/useSubscriptionEntitlement":{useSubscriptionEntitlement:()=>({state,entitlement:null})},"@/lib/subscription-gating/freePreview":{isFreePreviewLesson:id=>id==="free"},"@/lib/lessons/foundationVocabulary":lib,"@/services/generalApi/lessons/foundationLearner":{getLearnerBiteBreakdown:()=>{throw Error("No network");}}}).default;
+ const Component=load("components/lessons/UnderstandWords.tsx",{"./FoundationWordMedia":mediaStubs,"react":react,"react/jsx-runtime":{jsx:element,jsxs:element},"@tanstack/react-query":{useQuery:()=>({...queryValue,refetch:()=>{refetches++;}})},"@/contexts/UserContext":{useUser:()=>({userDetails:user})},"@/lib/subscription-gating/useSubscriptionEntitlement":{useSubscriptionEntitlement:()=>({state,entitlement:null})},"@/lib/subscription-gating/freePreview":{isFreePreviewLesson:id=>id==="free"},"@/lib/lessons/foundationVocabulary":lib,"@/services/generalApi/lessons/foundationLearner":{getLearnerBiteBreakdown:()=>{throw Error("No network");}}}).default;
  const tree=()=>{cursor=0;const wrapper=Component({lessonId:"premium",contentId:"bite"});return wrapper?wrapper.type(wrapper.props):null;};
  const nodes=x=>x==null||typeof x==="boolean"?[]:Array.isArray(x)?x.flatMap(nodes):typeof x==="string"||typeof x==="number"?[x]:[x,...nodes(x.props?.children)];
  assert.equal(tree(),null);state="denied";queryValue={isSuccess:true,isFetching:false,data:[breakdownWord]};assert.equal(tree(),null);
@@ -73,4 +74,74 @@ test("breakdown audio pauses audible Bite media and other breakdown recordings w
  assert.match(breakdownUi,/Show phonetic pronunciation/);
  assert.match(normal,/onPlayCapture/);
  const renderer=read("components/lessons/MediaRendererComponent.tsx");assert.match(renderer,/audio.addEventListener\('pause', handleAudioEnd\)/);
+});
+
+
+const image={id:"i",kind:"image",voice:"none",url:"https://res.cloudinary.com/dgotesgcy/image/upload/v1/house.jpg"};
+const imageWord={...word,media:[audio,image]};
+function mediaHarness(){
+ let cursor=0,slots=[],cleanups=[];
+ const element=(type,props,key)=>({type,props,key});
+ const react={useState:initial=>{const i=cursor++;if(!(i in slots))slots[i]=initial;return[slots[i],v=>slots[i]=typeof v==="function"?v(slots[i]):v];},useRef:initial=>{const i=cursor++;if(!(i in slots))slots[i]={current:initial};return slots[i];},useEffect:fn=>{if(!cleanups.length)cleanups.push(fn);}};
+ const components=load("components/lessons/FoundationWordMedia.tsx",{"react":react,"react/jsx-runtime":{jsx:element,jsxs:element,Fragment:"fragment"},"lucide-react":{Pause:"pause-icon",Volume2:"speaker-icon",X:"close-icon"}});
+ const nodes=x=>x==null||typeof x==="boolean"?[]:Array.isArray(x)?x.flatMap(nodes):typeof x==="string"||typeof x==="number"?[x]:[x,...nodes(x.props?.children)];
+ const render=(component,props)=>{cursor=0;return component(props);};
+ return{components,render,nodes,reset:()=>{slots=[];cursor=0;cleanups=[];},cleanup:()=>cleanups.map(fn=>fn()).forEach(fn=>fn?.())};
+}
+test("compact optional thumbnail uses only approved response image, no placeholder or second image load until expanded",()=>{
+ const h=mediaHarness(),C=h.components.FoundationWordImage;
+ assert.equal(C({word}),null);
+ const preview=C({word:imageWord,compact:true});
+ let tree=h.render(preview.type,preview.props);
+ let img=h.nodes(tree).filter(n=>n?.type==="img");
+ assert.equal(img.length,1);assert.equal(img[0].props.src,image.url);assert.equal(img[0].props.alt,"House");
+ const trigger=h.nodes(tree).find(n=>n?.type==="button"&&n.props["aria-label"]==="Enlarge image: House");
+ assert.match(trigger.props.className,/h-20 w-20/);
+ let opened=0,closed=0,focused=0;
+ let dialog=h.nodes(tree).find(n=>n?.type==="dialog");
+ dialog.props.ref.current={open:false,showModal(){this.open=true;opened++;},close(){this.open=false;closed++;}};
+ trigger.props.ref.current={focus(){focused++;}};
+ trigger.props.onClick();assert.equal(opened,1);
+ tree=h.render(preview.type,preview.props);assert.equal(h.nodes(tree).filter(n=>n?.type==="img").length,2);
+ h.nodes(tree).find(n=>n?.type==="button"&&n.props["aria-label"]==="Close image").props.onClick();assert.equal(closed,1);
+ dialog.props.onClose();assert.equal(focused,1);
+ tree=h.render(preview.type,preview.props);assert.equal(h.nodes(tree).filter(n=>n?.type==="img").length,1);
+ img=h.nodes(tree).find(n=>n?.type==="img");img.props.onError();assert.equal(h.render(preview.type,preview.props),null);
+});
+test("practice picture remains prominent and both views use the shared compact media controls",()=>{
+ const h=mediaHarness(),view=h.components.FoundationWordImage({word:imageWord});
+ const tree=h.render(view.type,view.props);
+ assert.match(h.nodes(tree).find(n=>n?.type==="img").props.className,/max-h-56/);
+ assert.match(ui,/<FoundationWordImage word=\{word\}/);
+ assert.match(breakdownUi,/<FoundationWordImage word=\{word\} compact/);
+ assert.match(breakdownUi,/<FoundationWordPronunciation word=\{word\} breakdown/);
+ assert.doesNotMatch(sharedMedia,/<audio[^>]*\bcontrols\b/);
+});
+test("voice selector is conditional; change selects exact approved recording and remounts player",()=>{
+ const h=mediaHarness(),C=h.components.FoundationWordPronunciation;
+ const male={...audio,id:"m",voice:"male",url:audio.url+"2"};
+ let tree=h.render(C,{word,breakdown:true});
+ assert.ok(!h.nodes(tree).some(n=>n?.type==="select"));
+ tree=h.render(C,{word:{...word,media:[audio,male]},breakdown:true});
+ const select=h.nodes(tree).find(n=>n?.type==="select");assert.equal(select.props.value,"a");
+ assert.deepEqual(h.nodes(select).filter(n=>n?.type==="option").map(n=>n.props.children[0]),["Female voice","Male voice"]);
+ select.props.onChange({target:{value:"m"}});tree=h.render(C,{word:{...word,media:[audio,male]},breakdown:true});
+ const player=h.nodes(tree).find(n=>typeof n?.type==="function"&&n.type.name==="PronunciationPlayer");assert.equal(player.props.recording.url,male.url);assert.equal(player.key,"m|"+male.url);
+});
+test("speaker plays on user click, pause/end reset the icon, and rejected playback shows an error",async()=>{
+ const j=mediaHarness();const childNode=j.components.FoundationWordPronunciation({word,breakdown:true}).props.children[0];j.reset();
+ let tree=j.render(childNode.type,childNode.props);
+ let audioEl=j.nodes(tree).find(n=>n?.type==="audio"),click=j.nodes(tree).find(n=>n?.type==="button");
+ let plays=0,pauses=0,reject=false;
+ const fake={paused:true,error:null,play(){plays++;if(reject)return Promise.reject(Error("blocked"));this.paused=false;return Promise.resolve();},pause(){pauses++;this.paused=true;},load(){}};
+ // Parent's state slot is not a ref; reset child hooks by first render above.
+ audioEl.props.ref.current=fake;assert.equal(audioEl.props.preload,"none");assert.equal(audioEl.props.hidden,true);assert.equal(audioEl.props["data-word-breakdown-audio"],"true");
+ click.props.onClick();await Promise.resolve();await Promise.resolve();
+ tree=j.render(childNode.type,childNode.props);click=j.nodes(tree).find(n=>n?.type==="button");assert.match(click.props["aria-label"],/^Pause /);assert.equal(plays,1);
+ click.props.onClick();assert.equal(pauses,1);
+ tree=j.render(childNode.type,childNode.props);click=j.nodes(tree).find(n=>n?.type==="button");assert.match(click.props["aria-label"],/^Play /);
+ audioEl.props.onEnded();tree=j.render(childNode.type,childNode.props);assert.match(j.nodes(tree).find(n=>n?.type==="button").props["aria-label"],/^Play /);
+ reject=true;click.props.onClick();await Promise.resolve();await Promise.resolve();
+ tree=j.render(childNode.type,childNode.props);assert.ok(j.nodes(tree).includes("Recording could not be played. Try again or choose another voice."));
+ j.cleanup();assert.equal(pauses,2);
 });
