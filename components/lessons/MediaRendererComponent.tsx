@@ -56,10 +56,12 @@ const AudioPlayer: React.FC<{ audioFiles: FileItem[] }> = ({ audioFiles }) => {
     const audio = audioRef.current;
     if (audio) {
       audio.addEventListener('ended', handleAudioEnd);
+      audio.addEventListener('pause', handleAudioEnd);
       audio.addEventListener('error', handleAudioEnd);
       return () => {
         audio.pause();
         audio.removeEventListener('ended', handleAudioEnd);
+        audio.removeEventListener('pause', handleAudioEnd);
         audio.removeEventListener('error', handleAudioEnd);
       };
     }

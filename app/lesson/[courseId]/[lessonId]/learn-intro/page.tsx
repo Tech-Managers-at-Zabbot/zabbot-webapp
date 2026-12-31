@@ -5,6 +5,7 @@
 "use client";
 import React, { useEffect, useState } from "react";
 import InAppButton from "@/components/InAppButton";
+import FoundationVocabulary from "@/components/lessons/FoundationVocabulary";
 import LanguageToggle from "@/components/languageToggle/LanguageToggle";
 import { FaArrowRight } from "react-icons/fa6";
 import { Clock, Volume2, CheckCircle, Headphones } from "lucide-react";
@@ -138,6 +139,8 @@ const LessonDescriptionComponent = ({
               </div>
             </div>
           </div>
+
+          {typeof lesson?.id === "string" && <FoundationVocabulary key={lesson.id} lessonId={lesson.id} />}
 
           {/* Action Buttons */}
           <div className="flex flex-col sm:flex-row gap-3 md:gap-4 mt-6 md:mt-8">
