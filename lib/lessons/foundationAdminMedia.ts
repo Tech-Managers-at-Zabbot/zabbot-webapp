@@ -4,12 +4,14 @@ import type { MediaInput } from "@/services/generalApi/lessons/foundation";
 export type FoundationMediaKind=MediaInput["kind"];
 const CLOUD="dgotesgcy"; // Existing server-approved shared Zabbot cloud.
 const LIMIT=25*1024*1024;
-const extensions={image:["jpg","jpeg","png","webp"],audio:["mp3","wav","m4a","aac","ogg","flac"]};
+const extensions={image:["jpg","jpeg","png","webp"],audio:["mp3","wav","m4a","aac","ogg","flac","mp4"]};
 const mime={image:["image/jpeg","image/png","image/webp"],audio:["audio/mpeg","audio/mp3","audio/wav","audio/wave","audio/x-wav","audio/vnd.wave","audio/mp4","audio/m4a","audio/x-m4a","audio/aac","audio/ogg","audio/flac","audio/x-flac"]};
 export const mediaAccept=(kind:FoundationMediaKind)=>extensions[kind].map(ext=>"."+ext).join(",");
 export function validateFoundationFile(file:File,kind:FoundationMediaKind){
   const ext=file.name.split(".").pop()?.toLowerCase()??"";
-  if(!extensions[kind].includes(ext)|| (file.type&&!mime[kind].includes(file.type)))throw Error("Select a supported "+kind+" file ("+mediaAccept(kind)+").");
+  const mp4=kind==="audio"&&ext==="mp4";
+  const validType=!file.type||mime[kind].includes(file.type)||(mp4&&["video/mp4","application/octet-stream"].includes(file.type));
+  if(!extensions[kind].includes(ext)||!validType)throw Error("Select a supported "+kind+" file ("+mediaAccept(kind)+").");
   if(!file.size||file.size>LIMIT)throw Error("Choose a non-empty file no larger than 25 MB.");
 }
 export function validateFoundationUrl(value:unknown,kind:FoundationMediaKind):string {
@@ -19,17 +21,105 @@ export function validateFoundationUrl(value:unknown,kind:FoundationMediaKind):st
   if(url.protocol!=="https:"||url.hostname!=="res.cloudinary.com"||url.port||url.username||url.password||url.search||url.hash||!url.pathname.startsWith(prefix)||url.pathname.length<=prefix.length)throw Error("Expected a delivery URL from the existing Zabbot Cloudinary cloud.");
   return value;
 }
+// ISO base media is a container, not an audio format. Inspect its actual
+// track handlers; neither the file extension nor video/mp4 is sufficient.
+type MP4Box={type:string;start:number;end:number};
+function mp4Boxes(view:DataView,start:number,end:number):MP4Box[]{
+  const boxes:MP4Box[]=[];
+  for(let at=start;at<end;){
+    if(end-at<8||boxes.length>=100000)throw Error("Invalid MP4 box");
+    let size=view.getUint32(at),header=8;
+    const type=String.fromCharCode(...[0,1,2,3].map(i=>view.getUint8(at+4+i)));
+    if(size===1){
+      if(end-at<16)throw Error("Invalid MP4 extended size");
+      size=view.getUint32(at+8)*4294967296+view.getUint32(at+12);header=16;
+    }else if(size===0){size=end-at;}
+    if(!Number.isSafeInteger(size)||size<header||size>end-at)throw Error("Invalid MP4 box length");
+    boxes.push({type,start:at+header,end:at+size});at+=size;
+  }
+  return boxes;
+}
+export function mp4TrackTypes(bytes:Uint8Array):string[]|null{
+  try{
+    const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+    const top=mp4Boxes(view,0,view.byteLength);
+    const movies=top.filter(b=>b.type==="moov");
+    if(!top.some(b=>b.type==="ftyp"&&b.end-b.start>=8)||movies.length!==1||!top.some(b=>b.type==="mdat"&&b.end>b.start))return null;
+    const tracks=mp4Boxes(view,movies[0].start,movies[0].end).filter(b=>b.type==="trak");
+    if(!tracks.length)return null;
+    return tracks.map(track=>{
+      const mdia=mp4Boxes(view,track.start,track.end).filter(b=>b.type==="mdia");
+      if(mdia.length!==1)throw Error("Invalid MP4 track");
+      const handlers=mp4Boxes(view,mdia[0].start,mdia[0].end).filter(b=>b.type==="hdlr");
+      if(handlers.length!==1||handlers[0].end-handlers[0].start<12)throw Error("Invalid MP4 handler");
+      return String.fromCharCode(...[0,1,2,3].map(i=>view.getUint8(handlers[0].start+8+i)));
+    });
+  }catch{return null;}
+}
+export function isAudioOnlyMp4(bytes:Uint8Array):boolean{
+  const tracks=mp4TrackTypes(bytes);
+  return !!tracks?.length&&tracks.every(t=>t==="soun");
+}
+// Convert decoded PCM to a standard audio-only 16-bit WAV file. Preserve
+// mono/stereo and all samples; no trimming, normalization or synthetic audio.
+export function encodeFoundationWav(buffer:Pick<AudioBuffer,"numberOfChannels"|"length"|"sampleRate"|"getChannelData">):ArrayBuffer{
+  const channels=buffer.numberOfChannels,frames=buffer.length,rate=buffer.sampleRate;
+  if(!Number.isInteger(channels)||channels<1||channels>2||!Number.isInteger(frames)||frames<1||!Number.isInteger(rate)||rate<8000||rate>96000)
+    throw Error("MP4 must contain a valid mono or stereo pronunciation recording.");
+  const dataSize=frames*channels*2;
+  if(!Number.isSafeInteger(dataSize)||dataSize+44>LIMIT)throw Error("Extracted audio exceeds 25 MB. Choose a shorter recording.");
+  const output=new ArrayBuffer(44+dataSize),v=new DataView(output);
+  const ascii=(offset:number,str:string)=>{for(let i=0;i<str.length;i++)v.setUint8(offset+i,str.charCodeAt(i));};
+  ascii(0,"RIFF");v.setUint32(4,36+dataSize,true);ascii(8,"WAVE");ascii(12,"fmt ");
+  v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,channels,true);
+  v.setUint32(24,rate,true);v.setUint32(28,rate*channels*2,true);v.setUint16(32,channels*2,true);v.setUint16(34,16,true);
+  ascii(36,"data");v.setUint32(40,dataSize,true);
+  const samples=Array.from({length:channels},(_,i)=>buffer.getChannelData(i));
+  if(samples.some(ch=>ch.length!==frames))throw Error("Invalid decoded MP4 samples.");
+  let at=44;
+  for(let i=0;i<frames;i++)for(let ch=0;ch<channels;ch++){
+    const sample=samples[ch][i];
+    if(!Number.isFinite(sample))throw Error("Invalid decoded MP4 samples.");
+    const clamped=Math.max(-1,Math.min(1,sample));
+    v.setInt16(at,Math.round(clamped<0?clamped*32768:clamped*32767),true);at+=2;
+  }
+  return output;
+}
+function checkAbort(signal?:AbortSignal){if(signal?.aborted)throw new DOMException("Upload cancelled","AbortError");}
+export async function extractFoundationMp4(file:File,signal?:AbortSignal):Promise<File>{
+  checkAbort(signal);validateFoundationFile(file,"audio");
+  const original=await file.arrayBuffer();checkAbort(signal);
+  const tracks=mp4TrackTypes(new Uint8Array(original));
+  if(!tracks?.includes("soun"))throw Error("MP4 has no readable audio track. Choose a recording containing pronunciation audio.");
+  // Audio-only MP4 is already an audio container: preserve its encoded bytes
+  // as M4A without decoding, resampling, or uploading a video track.
+  if(tracks.every(t=>t==="soun"))return new File([original],file.name.replace(/\.mp4$/i,".m4a"),{type:"audio/mp4"});
+  if(typeof OfflineAudioContext==="undefined")throw Error("This browser cannot extract MP4 audio. Try a current Chrome or Edge browser, or choose a WAV recording.");
+  let decoded:AudioBuffer;
+  try{
+    // Offline decoding cannot play the input or expose its video frames.
+    decoded=await new OfflineAudioContext(1,1,48000).decodeAudioData(original);
+  }catch{
+    checkAbort(signal);
+    throw Error("Could not extract MP4 audio. The audio codec may not be supported by this browser. Try a current Chrome or Edge browser or a WAV recording.");
+  }
+  checkAbort(signal);
+  return new File([encodeFoundationWav(decoded)],file.name.replace(/\.mp4$/i,".wav"),{type:"audio/wav"});
+}
 export async function uploadFoundationFile(file:File,kind:FoundationMediaKind,signal?:AbortSignal):Promise<string>{
   validateFoundationFile(file,kind);
   // Do not upload to the legacy fallback or any other cloud. Use the existing
   // Zabbot unsigned preset with unique public IDs; no API secrets in the browser.
   const configured=process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
   if(configured&&configured!==CLOUD)throw Error("Cloudinary cloud configuration does not match Foundation Vocabulary. Contact support.");
+  // MP4 is converted locally before any HTTP request. No original video is uploaded.
+  const outgoing=kind==="audio"&&/\.mp4$/i.test(file.name)?await extractFoundationMp4(file,signal):file;
+  checkAbort(signal);validateFoundationFile(outgoing,kind);
   const form=new FormData();
   // A unique incoming filename works with presets that disallow explicit
   // public IDs. Unsigned uploads cannot overwrite existing assets.
-  const ext=file.name.split(".").pop()!.toLowerCase();
-  form.append("file",file,"foundation-"+crypto.randomUUID()+"."+ext);
+  const ext=outgoing.name.split(".").pop()!.toLowerCase();
+  form.append("file",outgoing,"foundation-"+crypto.randomUUID()+"."+ext);
   form.append("upload_preset",CLOUDINARY_CONFIG.uploadPreset);
   const resource=kind==="audio"?"video":"image";
   const res=await fetch("https://api.cloudinary.com/v1_1/"+CLOUD+"/"+resource+"/upload",{method:"POST",body:form,signal,credentials:"omit"});
@@ -114,8 +204,11 @@ export async function verifyFoundationDelivery(url:string,kind:FoundationMediaKi
   const res=await fetch(canonical,{signal,credentials:"omit",redirect:"error",cache:"no-store"});
   if(!res.ok)throw Error("Cloudinary delivery could not be verified ("+res.status+").");
   const type=(res.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
-  const webm=kind==="audio"&&/\.(webm|mka)$/i.test(new URL(canonical).pathname)&&webmTypes.has(type);
-  if(!webm&&!mime[kind].includes(type)&&!(kind==="audio"&&type==="application/octet-stream"&&!/\.(webm|mka)$/i.test(new URL(canonical).pathname)))throw Error("Cloudinary delivery has an unexpected media type ("+(type||"missing") +").");
+  const pathname=new URL(canonical).pathname;
+  const webm=kind==="audio"&&/\.(webm|mka)$/i.test(pathname)&&webmTypes.has(type);
+  const mp4=kind==="audio"&&!/\.(webm|mka)$/i.test(pathname)&&(/\.(mp4|m4a)$/i.test(pathname)||type==="audio/mp4"||type==="video/mp4")
+    &&["audio/mp4","video/mp4","audio/m4a","audio/x-m4a","application/octet-stream"].includes(type);
+  if(!webm&&!mp4&&!mime[kind].includes(type)&&!(kind==="audio"&&type==="application/octet-stream"&&!/\.(webm|mka|mp4|m4a)$/i.test(pathname)))throw Error("Cloudinary delivery has an unexpected media type ("+(type||"missing") +").");
   const length=Number(res.headers.get("content-length")||0);
   if(length>LIMIT)throw Error("Delivered file exceeds 25 MB.");
   if(!res.body)throw Error("Cloudinary did not return media bytes.");
@@ -125,6 +218,7 @@ export async function verifyFoundationDelivery(url:string,kind:FoundationMediaKi
   }finally{reader.releaseLock();}
   if(!total)throw Error("Cloudinary returned an empty file.");
   const bytes=new Uint8Array(total);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+  if((mp4||(kind==="audio"&&/\.(mp4|m4a)$/i.test(pathname)))&&!isAudioOnlyMp4(bytes))throw Error("Cloudinary MP4 delivery is not confirmed as audio-only.");
   if(webm&&!isAudioOnlyWebm(bytes))throw Error("Cloudinary WebM delivery is not confirmed as audio-only.");
   const hash=await crypto.subtle.digest("SHA-256",bytes);
   return Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,"0")).join("");
@@ -134,4 +228,5 @@ export function normalizeFoundationTones(value:string):string[]{
   if(!labels.length||labels.length>100||labels.some(t=>!["do","re","mi"].includes(t)))throw Error("Tones are required. Enter Do, Re or Mi, separated by spaces (any capitalization).");
   return labels.map(t=>t[0].toUpperCase()+t.slice(1));
 }
+
 
