@@ -26,3 +26,51 @@ test("rendered optional tile is absent for no eligible words/denied learner, and
  queryValue={isSuccess:true,isFetching:false,data:[word]};view=tree();assert.ok(nodes(view).some(n=>n?.type?.name==="WordCard"));const skip=nodes(view).find(n=>n?.type==="button"&&n.props.children==="Skip practice");skip.props.onClick();view=tree();assert.ok(!nodes(view).some(n=>n?.type?.name==="WordCard"));
  user={id:"",role:"user"};assert.equal(tree(),null);
 });
+
+
+const breakdownWord={...word,surfaceForm:"Ilé",contextGloss:"home"};
+const breakdownUi=read("components/lessons/UnderstandWords.tsx"),normal=read("components/lessons/contents/NormalContent.tsx");
+test("breakdown envelope binds exact Step and Bite, accepts ordered repeated master words, rejects invalid rows",()=>{
+ const later={...breakdownWord,displayOrder:3,surfaceForm:"ilé"};
+ assert.deepEqual(lib.parseBiteBreakdownResponse({lessonId:"step",contentId:"bite",words:[later,breakdownWord]},"step","bite"),[breakdownWord,later]);
+ for(const bad of [{lessonId:"other",contentId:"bite",words:[breakdownWord]},{lessonId:"step",contentId:"other",words:[breakdownWord]},{lessonId:"step",contentId:"bite",words:[breakdownWord,breakdownWord]},{lessonId:"step",contentId:"bite",words:[{...breakdownWord,surfaceForm:""}]},{lessonId:"step",contentId:"bite",words:[{...breakdownWord,media:[]}]}])assert.throws(()=>lib.parseBiteBreakdownResponse(bad,"step","bite"));
+ assert.deepEqual(lib.parseBiteBreakdownResponse({lessonId:"step",contentId:"bite",words:[]},"step","bite"),[]);
+});
+test("breakdown uses scoped GET, distinct cache key, and normal Bite placement without progress writes",async()=>{
+ let request;const api=load("services/generalApi/lessons/foundationLearner.ts",{"../../axiosInstance":{get:async(url,options)=>{request={url,options};return{data:{data:{lessonId:"step",contentId:"bite",words:[breakdownWord]}}};}},"@/lib/lessons/foundationVocabulary":lib});
+ const signal=new AbortController().signal;assert.deepEqual(await api.getLearnerBiteBreakdown("step","bite",signal),[breakdownWord]);
+ assert.deepEqual(request,{url:"/lessons/lessons/step/bites/bite/word-breakdown",options:{signal}});
+ assert.notDeepEqual(lib.biteBreakdownQueryKey("a","s","b","granted"),lib.biteBreakdownQueryKey("a","s","other","granted"));
+ assert.notDeepEqual(lib.biteBreakdownQueryKey("a","s","b","granted"),lib.biteBreakdownQueryKey("a","s","b","denied"));
+ assert.match(normal,/!content.isGrammarRule && typeof content.lessonId/);assert.match(normal,/<UnderstandWords key=\{content.lessonId\+":"\+content.id\}/);
+ assert.ok(normal.indexOf("<OptionalBiteGuide")<normal.indexOf("<UnderstandWords"));
+ assert.match(breakdownUi,/Understand the Words/);assert.match(breakdownUi,/Base word:/);assert.match(breakdownUi,/contextGloss\|\|word.englishGloss/);
+ assert.match(breakdownUi,/query.isSuccess&&!query.isFetching/);assert.match(breakdownUi,/gcTime:0/);assert.match(breakdownUi,/aria-expanded=\{open\}/);assert.match(breakdownUi,/preload="none"/);assert.match(breakdownUi,/audio\?\.pause\(\)/);
+ assert.doesNotMatch(breakdownUi,/useLessonContext|useMutation|localStorage|sessionStorage|awardPoints|completeGoal|autoPlay/i);
+});
+test("breakdown dropdown only renders eligible words, opens on demand, hides stale/audio on collapse and denial",()=>{
+ let user={id:"u",role:"user"},state="granted",slots=[],cursor=0,queryValue={isSuccess:true,isFetching:false,data:[]},refetches=0;
+ const element=(type,props)=>({type,props});
+ const react={useState:initial=>{const i=cursor++;if(!(i in slots))slots[i]=initial;return[slots[i],v=>slots[i]=typeof v==="function"?v(slots[i]):v];},useEffect:()=>{},useId:()=>"panel",useRef:()=>({current:null})};
+ const Component=load("components/lessons/UnderstandWords.tsx",{"react":react,"react/jsx-runtime":{jsx:element,jsxs:element},"@tanstack/react-query":{useQuery:()=>({...queryValue,refetch:()=>{refetches++;}})},"@/contexts/UserContext":{useUser:()=>({userDetails:user})},"@/lib/subscription-gating/useSubscriptionEntitlement":{useSubscriptionEntitlement:()=>({state,entitlement:null})},"@/lib/subscription-gating/freePreview":{isFreePreviewLesson:id=>id==="free"},"@/lib/lessons/foundationVocabulary":lib,"@/services/generalApi/lessons/foundationLearner":{getLearnerBiteBreakdown:()=>{throw Error("No network");}}}).default;
+ const tree=()=>{cursor=0;const wrapper=Component({lessonId:"premium",contentId:"bite"});return wrapper?wrapper.type(wrapper.props):null;};
+ const nodes=x=>x==null||typeof x==="boolean"?[]:Array.isArray(x)?x.flatMap(nodes):typeof x==="string"||typeof x==="number"?[x]:[x,...nodes(x.props?.children)];
+ assert.equal(tree(),null);state="denied";queryValue={isSuccess:true,isFetching:false,data:[breakdownWord]};assert.equal(tree(),null);
+ state="granted";let view=tree();let toggle=nodes(view).find(n=>n?.type==="button"&&n.props["aria-expanded"]===false);assert.ok(toggle);
+ assert.ok(!nodes(view).some(n=>n?.type?.name==="BreakdownRow"));toggle.props.onClick();assert.equal(refetches,1);
+ queryValue={isSuccess:true,isFetching:true,data:[breakdownWord]};view=tree();assert.ok(nodes(view).includes("Checking word breakdown…"));assert.ok(!nodes(view).some(n=>n?.type?.name==="BreakdownRow"));
+ queryValue={isSuccess:true,isFetching:false,data:[breakdownWord]};view=tree();assert.ok(nodes(view).some(n=>n?.type?.name==="BreakdownRow"));
+ toggle=nodes(view).find(n=>n?.type==="button"&&n.props["aria-expanded"]===true);toggle.props.onClick();assert.ok(!nodes(tree()).some(n=>n?.type?.name==="BreakdownRow"));
+ user={id:"",role:"user"};assert.equal(tree(),null);
+});
+
+test("breakdown audio pauses audible Bite media and other breakdown recordings without stopping muted animation",()=>{
+ const make=(breakdown=false,muted=false)=>({paused:false,muted,hasAttribute:()=>breakdown,pause(){this.paused=true;}});
+ const main=make(),dialogue=make(),motion=make(false,true),a=make(true),b=make(true);
+ lib.coordinateBiteBreakdownPlayback(a,[main,dialogue,motion,a,b]);
+ assert.equal(main.paused,true);assert.equal(dialogue.paused,true);assert.equal(b.paused,true);assert.equal(a.paused,false);assert.equal(motion.paused,false);
+ main.paused=false;lib.coordinateBiteBreakdownPlayback(main,[main,a,motion]);assert.equal(a.paused,true);assert.equal(motion.paused,false);
+ assert.match(breakdownUi,/Show phonetic pronunciation/);
+ assert.match(normal,/onPlayCapture/);
+ const renderer=read("components/lessons/MediaRendererComponent.tsx");assert.match(renderer,/audio.addEventListener\('pause', handleAudioEnd\)/);
+});
