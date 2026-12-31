@@ -22,7 +22,6 @@ function BreakdownRow({word,onPlay}:{word:BiteBreakdownWord;onPlay:(audio:HTMLAu
         </div>:!!word.tones.length&&<p className="text-xs text-[#713C14]">Tones: {word.tones.join(" ")}</p>}
         <p className="text-sm text-[#713C14] [overflow-wrap:anywhere]">{word.contextGloss||word.englishGloss}</p>
         {!differentForm&&word.contextGloss&&word.contextGloss!==word.englishGloss&&<p className="text-xs text-[#713C14] [overflow-wrap:anywhere]">Basic meaning: {word.englishGloss}</p>}
-        {word.phoneticGuide&&<details className="text-xs text-[#713C14]"><summary className="cursor-pointer">Show phonetic pronunciation{differentForm?" of base word":""}</summary><p className="mt-1 italic [overflow-wrap:anywhere]">{word.phoneticGuide}</p></details>}
       </div>
     </div>
     <FoundationWordPronunciation word={word} breakdown onPlay={onPlay} baseWord={differentForm}/>
