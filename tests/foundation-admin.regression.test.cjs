@@ -63,3 +63,30 @@ test("existing media picker uses admin endpoint without typed identifiers",async
  assert.deepEqual(calls[0].config.params,{languageId:"lang",kind:"audio",voice:"female",q:"house"});
  assert.match(master,/Reuse existing media/);
 });
+
+
+test("Cloudinary WebM delivery verifies audio-only tracks and hashes actual bytes; rejects video or malformed bytes",async()=>{
+ const {createHash}=require("node:crypto");
+ // EBML header, Segment, Tracks, TrackEntry, TrackType. TrackType 2=audio, 1=video.
+ const el=(id,body)=>Buffer.concat([Buffer.from(id),Buffer.from([0x80|body.length]),body]);
+ const track=type=>el([0xae],el([0x83],Buffer.from([type])));
+ const fixture=(...types)=>Buffer.concat([el([0x1a,0x45,0xdf,0xa3],Buffer.alloc(0)),el([0x18,0x53,0x80,0x67],el([0x16,0x54,0xae,0x6b],Buffer.concat(types.map(track))))]);
+ const audio=fixture(2),video=fixture(2,1),url="https://res.cloudinary.com/dgotesgcy/video/upload/v1/recording.webm";
+ assert.equal(helper.isAudioOnlyWebm(audio),true);
+ assert.equal(helper.isAudioOnlyWebm(video),false);
+ assert.equal(helper.isAudioOnlyWebm(fixture(1)),false);
+ assert.equal(helper.isAudioOnlyWebm(fixture()),false);
+ assert.equal(helper.isAudioOnlyWebm(Buffer.from("not a container")),false);
+ assert.equal(helper.isAudioOnlyWebm(audio.subarray(0,audio.length-1)),false);
+ const prior=global.fetch;
+ try{
+  for(const type of ["audio/webm","video/webm","audio/x-matroska","application/octet-stream"]){
+   global.fetch=async()=>new Response(audio,{headers:{"content-type":type}});
+   assert.equal(await helper.verifyFoundationDelivery(url,"audio"),createHash("sha256").update(audio).digest("hex"));
+  }
+  global.fetch=async()=>new Response(video,{headers:{"content-type":"video/webm"}});
+  await assert.rejects(helper.verifyFoundationDelivery(url,"audio"),/not confirmed as audio-only/);
+  global.fetch=async()=>new Response("not audio",{headers:{"content-type":"video/mp4"}});
+  await assert.rejects(helper.verifyFoundationDelivery(url,"audio"),/unexpected media type/);
+ }finally{global.fetch=prior;}
+});
