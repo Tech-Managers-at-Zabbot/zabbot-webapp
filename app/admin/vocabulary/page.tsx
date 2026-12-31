@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import FoundationVocabulary from "@/components/admin/vocabulary/FoundationVocabulary";
 import Link from "next/link";
 import { ArrowLeft, Download, RefreshCw, Search } from "lucide-react";
 import { useTheme } from "@/contexts/ThemeProvider";
@@ -31,6 +32,7 @@ function Wording({ entry }: { entry: VocabularyEntry }) {
 }
 
 export default function VocabularyCataloguePage() {
+  const [mode, setMode] = useState<'bites'|'foundation'>('bites');
   const { theme } = useTheme();
   const [raw, setRaw] = useState<VocabularyCatalogueRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -88,7 +90,8 @@ export default function VocabularyCataloguePage() {
         <h1 className="text-2xl sm:text-3xl font-bold">Master Vocabulary Catalogue</h1>
         <p className="mt-2 text-sm">Search vocabulary across active and inactive Journeys and Steps. Repeats are informational only.</p>
       </header>
-      <section className="relative z-20 bg-white rounded-lg shadow-sm p-4 sm:p-6 mt-24 md:mt-12 text-[#012657]">
+      <div className="relative z-20 flex gap-2 mb-4"><button type="button" aria-pressed={mode==="bites"} onClick={()=>setMode("bites")} className="rounded bg-white border px-4 py-2 text-[#012657]">Vocabulary Bites</button><button type="button" aria-pressed={mode==="foundation"} onClick={()=>setMode("foundation")} className="rounded bg-white border px-4 py-2 text-[#012657]">Foundation Vocabulary</button></div>
+      {mode==="foundation" ? <FoundationVocabulary/> : <section className="relative z-20 bg-white rounded-lg shadow-sm p-4 sm:p-6 mt-24 md:mt-12 text-[#012657]">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 pb-4 mb-4">
           <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm" aria-live="polite">
             {!loading && !error && <>
@@ -168,7 +171,7 @@ export default function VocabularyCataloguePage() {
             </div>
           </>
         }
-      </section>
+      </section>}
     </div>
   );
 }

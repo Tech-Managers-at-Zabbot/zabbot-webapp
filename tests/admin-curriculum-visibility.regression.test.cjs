@@ -23,6 +23,7 @@ const admin=load("components/admin/courses/LessonsTab.tsx",{
   "react":{useState:initial=>{const i=cursor++;if(!(i in slots))slots[i]=initial;return [slots[i],v=>{slots[i]=typeof v==="function"?v(slots[i]):v;}];}},"react/jsx-runtime":{jsx:element,jsxs:element},
   "lucide-react":{Plus:noop,Edit:noop,Trash2:noop,ChevronDown:noop,ChevronRight:noop,GripVertical:noop,ArrowUp:noop,ArrowDown:noop},
   "@/components/skeletonLoaders/DashboardSkeletons":{DashboardMetricCardSkeleton:noop},
+  "@/components/admin/vocabulary/FoundationLinksEditor":noop,
   "./EditLessonForm":{EditLessonForm:noop},"./EditContentForm":{EditContentForm:noop},"./AddContentForm":{AddContentForm:noop},
   "@/types/enums":{ContentSourceType:{EDEDUN:"ededun"}},"next-alert":{useAlert:()=>({})},
   "@/services/generalApi/lessons/mutation":{useGetAdminLessonWithContents:id=>{queried=id;return state;},useReorderLessonContents:()=>({mutateAsync:async v=>{saved.push(v);}})}

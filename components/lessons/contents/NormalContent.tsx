@@ -9,6 +9,8 @@ import InAppButton from "@/components/InAppButton";
 import { FaArrowRight } from "react-icons/fa6";
 import InLessonRecordWithPara from "./InLessonRecordWithPara";
 import InLessonChatWithOreModal from "./InLessonChatWIthOre";
+import UnderstandWords from "../UnderstandWords";
+import { coordinateBiteBreakdownPlayback } from "@/lib/lessons/foundationVocabulary";
 import { AlignedBiteTones, OptionalBiteGuide } from "./BitePronunciation";
 import { getBitePronunciation } from "@/lib/lessons/yorubaPronunciation";
 
@@ -68,6 +70,9 @@ const NormalComponentComponent = ({
   return (
     <div className="w-full min-w-0 flex flex-col justify-center items-center mb-2 px-1 sm:px-4"
       style={{ fontFamily: "Lexend" }}
+      onPlayCapture={event=>{
+        if(event.target instanceof HTMLMediaElement)coordinateBiteBreakdownPlayback(event.target,event.currentTarget.querySelectorAll<HTMLMediaElement>("audio,video"));
+      }}
     >
       <div className="w-full min-w-0 max-w-full sm:max-w-[500px] md:max-w-[700px] lg:max-w-[600px] flex flex-col justify-center items-center">
         {/* Keep the real image in normal flow and anchor only audio to it. */}
@@ -142,6 +147,12 @@ const NormalComponentComponent = ({
             </div>
             )}
             {pronunciation?.guide && <OptionalBiteGuide key={content.id} guide={pronunciation.guide} />}
+          </div>
+        )}
+        {content.contentType==="normal" && !content.isGrammarRule && typeof content.lessonId==="string" && typeof content.id==="string" &&
+          <UnderstandWords key={content.lessonId+":"+content.id} lessonId={content.lessonId} contentId={content.id} />}
+        {content?.translation && (
+          <div className="w-full flex flex-col items-center">
             <div className="flex flex-col sm:flex-row gap-4 mb-2 mt-6 w-full items-center justify-center">
               <div className="w-full max-w-[230px]">
                 <InAppButton
@@ -209,3 +220,4 @@ const NormalComponentComponent = ({
 };
 
 export default NormalComponentComponent;
+

@@ -42,6 +42,10 @@ const Normal = load("components/lessons/contents/NormalContent.tsx", {
   "next/image": "img", "./TonalModal": "tone-modal", "@/components/InAppButton": "app-button",
   "react-icons/fa6": { FaArrowRight: "arrow" }, "./InLessonRecordWithPara": "para-modal",
   "./InLessonChatWIthOre": "ore-modal",
+  "./BitePronunciation": { AlignedBiteTones: "aligned-tones", OptionalBiteGuide: "phonetic-guide" },
+  "@/lib/lessons/yorubaPronunciation": {getBitePronunciation:()=>null},
+  "../UnderstandWords": "understand-words",
+  "@/lib/lessons/foundationVocabulary": {coordinateBiteBreakdownPlayback:()=>{}},
 }).default;
 function expand(n) {
   if (Array.isArray(n)) return n.flatMap(expand);
@@ -84,13 +88,15 @@ test("Bite-specific image is the anchor regardless of attachment order or cover 
     }
   }
 });
-test("captions and videos stay outside the speaker overlay", () => {
+test("conversation video stays opt-in while the speaker remains anchored to the photo", () => {
   const tree=card([video,{...image,description:"Caption"},audio]);
   assertAnchor(tree,"bite.png");
-  assert.equal(find(tree,n=>n.type==="video").length,1);
+  assert.equal(find(tree,n=>n.type==="video").length,0);
+  assert.equal(find(tree,n=>n.type==="button"&&n.props.children==="Watch conversation").length,1);
   const cover=card([audio,video]);
   assertAnchor(cover,"cover.png");
-  assert.equal(find(cover,n=>n.type==="video").length,1);
+  assert.equal(find(cover,n=>n.type==="video").length,0);
+  assert.equal(find(cover,n=>n.type==="button"&&n.props.children==="Watch conversation").length,1);
 });
 test("multiple images retain gallery navigation and player stays on active image", () => {
   const tree=card([audio,image,{...image,id:"i2",filePath:"second.png"}]);
@@ -111,4 +117,14 @@ test("other MediaRenderer consumers keep original inline audio and gallery place
   assert.equal(overlays(tree).length,0);
   assert.equal(find(tree,n=>n.type==="audio").length,1);
   assert.equal(find(tree,n=>n.type==="img").length,1);
+});
+
+
+test("normal Bite supplies its own Step and Bite identifiers to optional breakdown without moving audio",()=>{
+ const content={id:"bite",lessonId:"step",contentType:"normal",customText:"Welcome – Ẹ káàbọ̀",files:[audio,image]};
+ const tree=expand(jsx(Normal,{content,lessonImg:"cover.png"}));
+ assertAnchor(tree,"bite.png");
+ const controls=find(tree,n=>n.type==="understand-words");
+ assert.equal(controls.length,1);assert.equal(controls[0].props.lessonId,"step");assert.equal(controls[0].props.contentId,"bite");
+ assert.equal(find(expand(jsx(Normal,{content:{...content,isGrammarRule:true},lessonImg:"cover.png"})),n=>n.type==="understand-words").length,0);
 });
