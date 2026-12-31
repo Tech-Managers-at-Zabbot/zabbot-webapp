@@ -83,7 +83,9 @@ test("breakdown audio pauses audible Bite media and other breakdown recordings w
  lib.coordinateBiteBreakdownPlayback(a,[main,dialogue,motion,a,b]);
  assert.equal(main.paused,true);assert.equal(dialogue.paused,true);assert.equal(b.paused,true);assert.equal(a.paused,false);assert.equal(motion.paused,false);
  main.paused=false;lib.coordinateBiteBreakdownPlayback(main,[main,a,motion]);assert.equal(a.paused,true);assert.equal(motion.paused,false);
- assert.match(breakdownUi,/Show phonetic pronunciation/);
+ assert.doesNotMatch(breakdownUi,/phoneticGuide|Show phonetic pronunciation/);
+ assert.match(normal,/<OptionalBiteGuide/);
+ assert.match(ui,/Show phonetic pronunciation/);
  assert.match(normal,/onPlayCapture/);
  const renderer=read("components/lessons/MediaRendererComponent.tsx");assert.match(renderer,/audio.addEventListener\('pause', handleAudioEnd\)/);
 });
