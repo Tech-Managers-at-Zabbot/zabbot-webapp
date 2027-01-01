@@ -9,25 +9,25 @@ import { getUserPaymentHistory, getUserSubscriptionListing } from "@/services/pa
 
 // Presentation only. Existing payment settings and server checkout guards
 // remain the authority on plan eligibility and billing.
-export default function DashboardSubscribeButton() {
+export default function DashboardSubscribeButton({ placement = "all" }: { placement?: "all" | "mobile" | "desktop" }) {
   const { userDetails } = useUser();
   const { currentLanguage } = useLanguage();
-  const { state, entitlement } = useSubscriptionEntitlement();
+  const { state, entitlement } = useSubscriptionEntitlement(true);
   const userId = userDetails?.id;
-  const isLearner = Boolean(userId) && userDetails?.role !== "admin";
+  const isAuthenticated = Boolean(userId);
   const denied = state === "denied";
   const recurring = state === "granted" && entitlement?.reason === "recurring_period";
   const history = useQuery({
     queryKey: ["dashboardSubscribeHistory", userId],
     queryFn: getUserPaymentHistory,
-    enabled: isLearner && denied,
+    enabled: isAuthenticated && denied,
     staleTime: 30_000,
     retry: false,
   });
   const billing = useQuery({
     queryKey: ["dashboardSubscribeBilling", userId],
     queryFn: getUserSubscriptionListing,
-    enabled: isLearner && recurring,
+    enabled: isAuthenticated && recurring,
     staleTime: 30_000,
     retry: false,
   });
@@ -37,7 +37,7 @@ export default function DashboardSubscribeButton() {
     new Date(record.trialEndsAt).getTime() > Date.now();
   const activeTrial = state === "granted" &&
     (entitlement?.reason === "lifetime_trial" || recurringTrial);
-  if (!isLearner || (!denied && !activeTrial)) return null;
+  if (!isAuthenticated || (!denied && !activeTrial)) return null;
 
   const transactions: unknown = history.isSuccess ? history.data?.data?.allUserTransactions : null;
   const previousSubscription = denied && Array.isArray(transactions) &&
@@ -53,7 +53,7 @@ export default function DashboardSubscribeButton() {
     <Link
       href={href}
       data-dashboard-subscribe
-      className="lg:hidden inline-flex min-h-11 shrink-0 max-w-[104px] sm:max-w-none items-center justify-center rounded-full bg-[#FFE933] px-2 py-1.5 sm:px-3 text-center text-[12px] leading-tight font-bold text-[#012657] shadow-sm hover:bg-[#FFDF52] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#012657]"
+      className={`${placement === "mobile" ? "inline-flex lg:hidden" : placement === "desktop" ? "hidden lg:inline-flex" : "inline-flex"} min-h-11 shrink-0 max-w-[104px] sm:max-w-none items-center justify-center rounded-full bg-[#FFE933] px-2 py-1.5 sm:px-3 text-center text-[12px] leading-tight font-bold text-[#012657] shadow-sm hover:bg-[#FFDF52] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#012657]`}
     >
       {label}
     </Link>

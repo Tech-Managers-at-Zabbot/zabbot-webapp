@@ -29,12 +29,14 @@ async function fetchEntitlement(): Promise<UserEntitlement> {
   return response.data.data;
 }
 
-export function useSubscriptionEntitlement(): {
+// A display-only caller may request billing status even when access gating is disabled.
+// All existing enforcement callers retain their original flag behavior.
+export function useSubscriptionEntitlement(checkForDisplay = false): {
   state: EntitlementState;
   entitlement: UserEntitlement | null;
   isUnavailable: boolean;
 } {
-  const gatingEnabled = process.env.NEXT_PUBLIC_ZABBOT_SUBSCRIPTION_GATING_ENFORCE === "true";
+  const gatingEnabled = checkForDisplay || process.env.NEXT_PUBLIC_ZABBOT_SUBSCRIPTION_GATING_ENFORCE === "true";
   const { userDetails } = useUser();
   const authenticatedUserId: string = userDetails?.id ?? "";
   const query = useQuery({

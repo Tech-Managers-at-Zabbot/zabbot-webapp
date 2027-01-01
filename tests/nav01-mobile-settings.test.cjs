@@ -219,14 +219,15 @@ const ctaCompiled = ts.transpileModule(ctaSource, {
   reportDiagnostics: true,
 });
 assert.equal(ctaCompiled.diagnostics.filter(d => d.category === ts.DiagnosticCategory.Error).length, 0);
-function cta({ state = "denied", entitlement = null, userId = "learner", role = "user", language = "english", history = [], billing = null } = {}) {
+function cta({ state = "denied", entitlement = null, userId = "learner", role = "user", language = "english", history = [], billing = null, placement = "all" } = {}) {
   const queries = [];
+  const displayChecks = [];
   const mocks = {
     "next/link": def("mockLink"),
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "@/contexts/LanguageContext": { useLanguage: () => ({ currentLanguage: language }) },
     "@/contexts/UserContext": { useUser: () => ({ userDetails: { id: userId, role } }) },
-    "@/lib/subscription-gating/useSubscriptionEntitlement": { useSubscriptionEntitlement: () => ({ state, entitlement }) },
+    "@/lib/subscription-gating/useSubscriptionEntitlement": { useSubscriptionEntitlement: (display) => { displayChecks.push(display); return { state, entitlement }; } },
     "@/services/payment/transactions/api": { getUserPaymentHistory() {}, getUserSubscriptionListing() {} },
     "@tanstack/react-query": { useQuery: options => {
       queries.push(options);
@@ -241,24 +242,27 @@ function cta({ state = "denied", entitlement = null, userId = "learner", role = 
     return mocks[name];
   };
   m._compile(ctaCompiled.outputText, ctaPath);
-  return { link: m.exports.default(), queries };
+  return { link: m.exports.default({ placement }), queries, displayChecks };
 }
-test("SUB-UX-01: free learner gets mobile-only direct plans link; prior subscriber gets Renew", () => {
-  const { link, queries } = cta();
+test("SUB-UX-01: free learner gets direct plans link on every viewport; prior subscriber gets Renew", () => {
+  const { link, queries, displayChecks } = cta();
   assert.equal(link.props.children, "Subscribe");
   assert.equal(link.props.href, "/user-settings?tab=payment&subscribe=1");
-  assert.match(link.props.className, /lg:hidden/);
+  assert.doesNotMatch(link.props.className, /lg:hidden/);
+  assert.deepEqual(displayChecks, [true]);
+  assert.match(cta({ placement: "mobile" }).link.props.className, /inline-flex lg:hidden/);
+  assert.match(cta({ placement: "desktop" }).link.props.className, /hidden lg:inline-flex/);
   assert.match(link.props.className, /min-h-11/);
   assert.deepEqual(queries[0].queryKey, ["dashboardSubscribeHistory", "learner"]);
   assert.equal(cta({ history: [{ userId: "learner", status: "success" }] }).link.props.children, "Renew Subscription");
   assert.equal(cta({ history: [{ userId: "other", status: "success" }] }).link.props.children, "Subscribe");
   assert.equal(cta({ language: "yoruba" }).link.props.children, "Ṣe àlábàápín");
 });
-test("SUB-UX-01: paid, unknown, loading, unauthenticated and admin do not see purchase action", () => {
+test("SUB-UX-01: paid, unknown, loading and unauthenticated accounts do not see purchase action", () => {
   for (const input of [
     { state: "granted", entitlement: { reason: "lifetime_paid" } },
     { state: "granted", entitlement: { reason: "recurring_period" }, billing: { userId: "learner", trialEndsAt: "2000-01-01" } },
-    { state: "loading" }, { state: "unavailable" }, { userId: "" }, { role: "admin" },
+    { state: "loading" }, { state: "unavailable" }, { userId: "" }, { role: "admin", state: "granted", entitlement: { reason: "lifetime_paid" } },
   ]) assert.equal(cta(input).link, null);
 });
 test("SUB-UX-01: both active trial types open existing billing management, not a second checkout", () => {
@@ -272,16 +276,28 @@ test("SUB-UX-01: both active trial types open existing billing management, not a
   }
   assert.equal(cta({ state: "granted", entitlement: { reason: "recurring_period" }, billing: { userId: "other", trialEndsAt: "2999-01-01" } }).link, null);
 });
-test("SUB-UX-01: only one dashboard CTA, with no changes to desktop or settings flyout", () => {
+test("SUB-UX-01B: admin and learner receive identical subscription-status decisions", () => {
+  for (const placement of ["all", "desktop", "mobile"]) {
+    for (const role of ["user", "admin"]) {
+      assert.equal(cta({ role, placement }).link.props.children, "Subscribe");
+      assert.equal(cta({ role, placement, history: [{ userId: "learner", status: "success" }] }).link.props.children, "Renew Subscription");
+      assert.equal(cta({ role, placement, state: "granted", entitlement: { reason: "lifetime_paid" } }).link, null);
+      assert.equal(cta({ role, placement, state: "granted", entitlement: { reason: "lifetime_trial" } }).link.props.href, "/user-settings?tab=payment");
+    }
+  }
+});
+test("SUB-UX-01B: exactly one visible CTA per viewport on Home and shared navigation on other dashboards", () => {
   const home = fs.readFileSync(path.join(root, "app/user-dashboard/page.tsx"), "utf8");
-  assert.match(home, /<DashboardSubscribeButton \/>\s*\{\/\* Settings/);
-  for (const pathname of ["/user-dashboard/lessons", "/user-dashboard/steps"]) {
+  assert.match(home, /<DashboardSubscribeButton placement="mobile" \/>\s*\{\/\* Settings/);
+  for (const pathname of ["/user-dashboard", "/user-dashboard/lessons", "/user-dashboard/steps", "/admin"]) {
     const m = mount({ pathname });
-    assert.equal(all(m.render(), n => n.type === "mockSubscribeButton").length, 1);
+    const buttons = all(m.render(), n => n.type === "mockSubscribeButton");
+    assert.equal(buttons.length, 1);
+    assert.equal(buttons[0].props.placement, pathname === "/user-dashboard" ? "desktop" : "all");
     m.open();
     assert.equal(all(m.render(), n => n.type === "mockSubscribeButton").length, 0);
   }
-  for (const pathname of ["/user-dashboard", "/admin", "/user-settings", "/payment-page"]) {
+  for (const pathname of ["/user-settings", "/payment-page"]) {
     assert.equal(all(mount({ pathname }).render(), n => n.type === "mockSubscribeButton").length, 0);
   }
 });

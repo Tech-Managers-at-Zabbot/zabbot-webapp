@@ -84,6 +84,30 @@ test("frontend OFF does not query entitlement and preserves legacy accessible st
   }
 });
 
+test("SUB-UX-01B: display-only entitlement query works even when learner gating is OFF", () => {
+  const previous = process.env.NEXT_PUBLIC_ZABBOT_SUBSCRIPTION_GATING_ENFORCE;
+  let lastOptions;
+  try {
+    process.env.NEXT_PUBLIC_ZABBOT_SUBSCRIPTION_GATING_ENFORCE = "false";
+    const hook = loadTS("lib/subscription-gating/useSubscriptionEntitlement.ts", {
+      "@tanstack/react-query": { useQuery: options => {
+        lastOptions = options;
+        return { isPending: false, isError: false, data: { hasAccess: false, reason: "no_entitlement" } };
+      }},
+      "@/services/axiosInstance": { __esModule: true, default: { get: () => { throw Error("No network"); } } },
+      "@/contexts/UserContext": { useUser: () => ({ userDetails: { id: "admin-user", role: "admin" } }) },
+    });
+    assert.equal(hook.useSubscriptionEntitlement().state, "granted");
+    assert.equal(lastOptions.enabled, false);
+    assert.equal(hook.useSubscriptionEntitlement(true).state, "denied");
+    assert.equal(lastOptions.enabled, true);
+    assert.deepEqual(lastOptions.queryKey, ["subscriptionEntitlement", "admin-user"]);
+  } finally {
+    if (previous === undefined) delete process.env.NEXT_PUBLIC_ZABBOT_SUBSCRIPTION_GATING_ENFORCE;
+    else process.env.NEXT_PUBLIC_ZABBOT_SUBSCRIPTION_GATING_ENFORCE = previous;
+  }
+});
+
 test("frontend ON handles free, paid, unavailable and unauthenticated states", () => {
   const previous = process.env.NEXT_PUBLIC_ZABBOT_SUBSCRIPTION_GATING_ENFORCE;
   let user = "free-user";
