@@ -6,6 +6,7 @@ import { useSearchParams, usePathname, useRouter } from "next/navigation";
 import MainDropdown from "../MainDropdown";
 import PremiumMenuIcon from "./PremiumMenuIcon";
 import LanguageToggle from "../languageToggle/LanguageToggle";
+import DashboardSubscribeButton from "./DashboardSubscribeButton";
 import { Modal } from "../general/Modal";
 import InAppButton from "../InAppButton";
 import { CustomSpinner } from "../CustomSpinner";
@@ -488,6 +489,11 @@ const UserDashboardNavbar = ({ showLogo = false }) => {
           )}
         </div>
       </section>
+
+      {/* Home has its own logo-row CTA. On other dashboard pages use the top nav. */}
+      {pathname.startsWith("/user-dashboard/") && !isMobileMenuOpen && (
+        <DashboardSubscribeButton />
+      )}
 
       {/* Language Toggle - Always visible */}
       {isDashboardRoute &&
