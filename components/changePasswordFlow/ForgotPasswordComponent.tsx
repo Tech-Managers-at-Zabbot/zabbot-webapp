@@ -13,7 +13,7 @@ import { useRouter } from "next/navigation";
 import { CustomSpinner } from "../CustomSpinner";
 import { useRequestPasswordLink } from "@/services/generalApi/authentication/mutation";
 import { usePageLanguage } from "@/contexts/LanguageContext";
-import SignupTurnstile, { useTurnstileGate, TurnstileProgress } from "../authPage/SignupTurnstile";
+import SignupTurnstile from "../authPage/SignupTurnstile";
 import { PASSWORD_RESET_CONFIRMATION, passwordResetRequestErrorMessage, isLegacyIneligibleRecovery } from "@/lib/passwordRecovery";
 
 
@@ -29,12 +29,12 @@ const ForgotPassword: React.FC = () => {
   });
   
   const turnstileEnabled = process.env.NEXT_PUBLIC_PASSWORD_RESET_TURNSTILE_ENABLED === "true";
-  const gate = useTurnstileGate(turnstileEnabled, isLanguageLoading);
+  const [turnstileToken, setTurnstileToken] = useState("");
   const [challengeVersion, setChallengeVersion] = useState(0);
   const submitting = useRef(false);
   const resetChallenge = () => {
     if (turnstileEnabled) {
-      gate.invalidate();
+      setTurnstileToken("");
       setChallengeVersion(v => v + 1);
     }
   };
@@ -87,11 +87,8 @@ const ForgotPassword: React.FC = () => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (submitting.current || isRequestingPasswordLink || buttonDisabled) return;
-    gate.request(turnstileEnabled, submitRecovery);
-  };
-  const submitRecovery = (turnstileToken: string) => {
-    if (submitting.current || (turnstileEnabled && !turnstileToken)) return;
+    if (submitting.current || isRequestingPasswordLink || buttonDisabled ||
+        (turnstileEnabled && !turnstileToken)) return;
 
     try {
       emailSchema.parse({ email });
@@ -109,7 +106,7 @@ const ForgotPassword: React.FC = () => {
       ...(turnstileEnabled ? { turnstileToken } : {}),
     };
     // A challenge is single-use. Keep the form disabled while it is in flight.
-    if (turnstileEnabled) gate.invalidate();
+    if (turnstileEnabled) setTurnstileToken("");
 
     const handleFailure = (error: unknown) => {
       submitting.current = false;
@@ -160,7 +157,6 @@ const ForgotPassword: React.FC = () => {
 
       <form
         onSubmit={handleSubmit}
-        onChangeCapture={gate.cancel}
         className="space-y-6 sm:space-y-10 mt-6 sm:mt-10"
       >
         <div className="flex flex-col gap-2 sm:gap-[8px]">
@@ -191,7 +187,7 @@ const ForgotPassword: React.FC = () => {
             key={challengeVersion}
             action="password-reset"
             siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || ""}
-            onToken={gate.onToken}
+            onToken={setTurnstileToken}
           />
         )}
 
@@ -200,16 +196,15 @@ const ForgotPassword: React.FC = () => {
             disabledColor="#80BBFF"
             width="100%"
             type="submit"
-            disabled={buttonDisabled || isRequestingPasswordLink || gate.waiting}
+            disabled={buttonDisabled || isRequestingPasswordLink || (turnstileEnabled && !turnstileToken)}
             background={appColors.darkRoyalBlueForBtn}
           >
-            {gate.waiting ? "Verifying security…" : isRequestingPasswordLink ? <CustomSpinner /> : <div>
+            {isRequestingPasswordLink ? <CustomSpinner /> : <div>
               {/* Continue */}
               {getPageText("continue")}
               </div>
               }
           </InAppButton>
-          <TurnstileProgress waiting={gate.waiting} timedOut={gate.timedOut} />
         </div>
       </form>
     </div>

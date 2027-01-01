@@ -2,7 +2,7 @@
 "use client";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import React, { useState, useEffect, useRef } from "react";
-import SignupTurnstile, { useTurnstileGate, TurnstileProgress } from "./SignupTurnstile";
+import SignupTurnstile from "./SignupTurnstile";
 import { z } from "zod";
 import NormalInputField from "../NormalInputField";
 import { AiOutlineEye, AiOutlineEyeInvisible } from "react-icons/ai";
@@ -27,7 +27,7 @@ const RegisterAuth: React.FC = () => {
   const { getPageText, isPageLoading:isLanguageLoading } = usePageLanguage('signup');
   const turnstileEnabled = process.env.NEXT_PUBLIC_TURNSTILE_ENABLED === "true";
   const googleProtectionEnabled = process.env.NEXT_PUBLIC_GOOGLE_REGISTRATION_PROTECTION_ENABLED === "true";
-  const gate = useTurnstileGate(turnstileEnabled || googleProtectionEnabled, isLanguageLoading);
+  const [turnstileToken, setTurnstileToken] = useState("");
   const [challengeVersion, setChallengeVersion] = useState(0);
   const submitting = useRef(false);
   const [email, setEmail] = useState("");
@@ -68,17 +68,13 @@ const passwordSchema = z
         );
     }
 
-    if (submitting.current || isGoogleLoading || registerUserLoading) return;
-    gate.request(googleProtectionEnabled, submitGoogleRegistration);
-  };
-  const submitGoogleRegistration = (turnstileToken: string) => {
-    if (submitting.current || (googleProtectionEnabled && !turnstileToken)) return;
+    if (submitting.current || isGoogleLoading || (googleProtectionEnabled && !turnstileToken)) return;
     submitting.current = true;
     try {
       initiateGoogleRegistration(googleProtectionEnabled ? turnstileToken : undefined);
     } catch {
       submitting.current = false;
-      if (googleProtectionEnabled) { gate.invalidate(); setChallengeVersion(v => v + 1); }
+      if (googleProtectionEnabled) { setTurnstileToken(""); setChallengeVersion(v => v + 1); }
       addAlert("Error", "Could not start Google registration. Please try again.", "error");
     }
   }
@@ -251,12 +247,8 @@ useEffect(() => {
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: any) => {
     e.preventDefault();
-    if (submitting.current || buttonDisabled || isGoogleLoading || registerUserLoading) return;
-    gate.request(turnstileEnabled, submitRegistration);
-  };
-  const submitRegistration = async (turnstileToken: string) => {
     if (submitting.current || (turnstileEnabled && !turnstileToken)) return;
     submitting.current = true;
 
@@ -315,7 +307,7 @@ useEffect(() => {
       // Mutation errors are displayed by onError; never log signup credentials.
     } finally {
       submitting.current = false;
-      if (turnstileEnabled || googleProtectionEnabled) { gate.invalidate(); setChallengeVersion(v => v + 1); }
+      if (turnstileEnabled || googleProtectionEnabled) { setTurnstileToken(""); setChallengeVersion(v => v + 1); }
     }
   };
 
@@ -333,7 +325,7 @@ useEffect(() => {
           {getPageText("create_account")}
         </h1>
       </div>
-      <form className="mb-10 gap-3 flex flex-col" onSubmit={handleSubmit} onChangeCapture={gate.cancel}>
+      <form className="mb-10 gap-3 flex flex-col">
         <div>
           <label
             htmlFor="firstName"
@@ -520,10 +512,10 @@ useEffect(() => {
           </div>
         </div>
 
-        {(turnstileEnabled || googleProtectionEnabled) && <SignupTurnstile key={challengeVersion} siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || ""} onToken={gate.onToken} />}
+        {(turnstileEnabled || googleProtectionEnabled) && <SignupTurnstile key={challengeVersion} siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || ""} onToken={setTurnstileToken} />}
         <InAppButton
           disabled={
-            gate.waiting ||
+            (turnstileEnabled && !turnstileToken) ||
             buttonDisabled ||
             isGoogleLoading ||
             registerUserLoading ||
@@ -532,15 +524,14 @@ useEffect(() => {
           disabledColor={appColors.disabledButtonBlue}
           background={appColors.darkRoyalBlueForBtn}
           width="100%"
-          type="submit"
+          onClick={handleSubmit}
         >
-          {gate.waiting ? "Verifying security…" : registerUserLoading ? <CustomSpinner /> : <div>
+          {registerUserLoading ? <CustomSpinner /> : <div>
             {/* Agree & Join */}
             {getPageText("agree_join")}
             </div>
             }
         </InAppButton>
-        <TurnstileProgress waiting={gate.waiting} timedOut={gate.timedOut} />
 
         <div
           className="flex gap-[5px] justify-center items-center font-[500] text-[16px] leading-[145%]"
@@ -551,7 +542,7 @@ useEffect(() => {
         </div>
 
         <InAppButton
-          disabled={gate.waiting || isGoogleLoading || registerUserLoading || isLoginRedirect}
+          disabled={(googleProtectionEnabled && !turnstileToken) || isGoogleLoading || registerUserLoading || isLoginRedirect}
           disabledColor={appColors.gray300}
           borderRadius="50px"
           height="58px"
@@ -559,7 +550,6 @@ useEffect(() => {
           width="100%"
           color="#007AB2"
           border="1px solid #84D8FF"
-          type="button"
           onClick={handleGoogleRegistration}
           isShadowShow={false}
         >
