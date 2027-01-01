@@ -1,6 +1,6 @@
 /**
  * Stable, reviewed URL identifiers; not mutable curriculum display order.
- * The Staging inventory was reconciled on 2027-01-01. Append new entries; never
+ * The Staging and Production inventories were reconciled on 2027-01-01. Append new entries; never
  * reassign an existing public alias. Unknown UUIDs retain their original route.
  * This is routing metadata only: no activation or entitlement information.
  */
@@ -74,6 +74,34 @@ export const journeyAliases: readonly JourneyAlias[] = [
       {
         "step": 1,
         "lessonId": "6b970848-204d-4c6a-a982-c288757395c5"
+      },
+      {
+        "step": 2,
+        "lessonId": "bd630fa0-886a-4a3a-881c-da904d3cf21c"
+      },
+      {
+        "step": 3,
+        "lessonId": "33ee4b42-89e9-47a7-b72c-2c34cd7666c0"
+      },
+      {
+        "step": 4,
+        "lessonId": "35aab924-50ab-45b6-8def-1b6cf2bc86dc"
+      },
+      {
+        "step": 5,
+        "lessonId": "c99592d3-2682-41ef-82f0-81e06ebed18d"
+      },
+      {
+        "step": 6,
+        "lessonId": "1aeec9a2-8741-4de9-95bf-9bf8dafa0fcc"
+      },
+      {
+        "step": 7,
+        "lessonId": "fffcbea2-b6f6-4756-b37e-77d3988ec440"
+      },
+      {
+        "step": 8,
+        "lessonId": "69994bcf-984d-4445-b0d0-620d06a42e0d"
       }
     ]
   },
@@ -228,6 +256,61 @@ export const journeyAliases: readonly JourneyAlias[] = [
       {
         "step": 1,
         "lessonId": "ac112c42-0924-4970-8290-780246aec54e"
+      }
+    ]
+  },
+  {
+    "language": "yoruba",
+    "journey": 17,
+    "courseId": "097bfeaa-9570-408e-b12c-c1518698eaa1",
+    "steps": [
+      {
+        "step": 1,
+        "lessonId": "8d7bb08b-68b5-4315-9301-b9441e59d48e"
+      }
+    ]
+  },
+  {
+    "language": "yoruba",
+    "journey": 18,
+    "courseId": "e301d991-0d6c-4811-8e92-55d47ac996ee",
+    "steps": [
+      {
+        "step": 1,
+        "lessonId": "d9848b12-50ef-4a83-b96a-3466e774fa9b"
+      }
+    ]
+  },
+  {
+    "language": "yoruba",
+    "journey": 19,
+    "courseId": "192930b6-1a9f-4b57-b652-744dd9fc01a9",
+    "steps": [
+      {
+        "step": 1,
+        "lessonId": "e196cdec-af71-4a87-95db-68a50967d603"
+      }
+    ]
+  },
+  {
+    "language": "yoruba",
+    "journey": 20,
+    "courseId": "4592b7b2-2991-4aed-ab07-798c77b6ffd9",
+    "steps": [
+      {
+        "step": 1,
+        "lessonId": "db95dcc8-e4b9-4285-919d-4396934ebe81"
+      }
+    ]
+  },
+  {
+    "language": "yoruba",
+    "journey": 21,
+    "courseId": "f6d345f4-f1c6-4e39-b8b5-8ed84727c913",
+    "steps": [
+      {
+        "step": 1,
+        "lessonId": "adec8446-640d-4792-9019-f5a8b00a421b"
       }
     ]
   }
