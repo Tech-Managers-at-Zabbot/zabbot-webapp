@@ -374,7 +374,7 @@ test("C05: recovery mutation cache cannot retain completed requests after reset/
 });
 
 test("C07: only recovery routes have no-referrer/no-store headers and dynamic rendering", async () => {
-  const config = loadTS("next.config.ts").default;
+  const config = loadTS("next.config.ts", { "./lib/lessons/routeAliases": loadTS("lib/lessons/routeAliases.ts") }).default;
   const headers = await config.headers();
   assert.deepEqual(headers.map(rule => rule.source), ["/forgot-password", "/change-password"]);
   for (const rule of headers) assert.deepEqual(rule.headers, [

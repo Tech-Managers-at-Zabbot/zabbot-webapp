@@ -4,6 +4,7 @@ import { CustomSpinner } from "@/components/CustomSpinner";
 import InAppButton from "@/components/InAppButton";
 import LessonConclusionComponent from "@/components/lessons/LessonConclusionComponent";
 import { useRouter, useParams } from "next/navigation";
+import { journeyHref } from "@/lib/lessons/routeAliases";
 import { useEffect, useState, useRef, useLayoutEffect } from "react";
 import { FaArrowLeft } from "react-icons/fa6";
 import { Modal } from "@/components/general/Modal";
@@ -251,7 +252,7 @@ const Page = () => {
           onClick={() => {
             setNavigationLoading(true);
             if (activeKey.current === QUIZ_RESULTS_KEY && QUIZ_RESULTS_KEY) localStorage.removeItem(QUIZ_RESULTS_KEY);
-            router.push(`/lesson/${courseId}`);
+            router.push(journeyHref(courseId));
           }}
           disabled={navigationLoading}
           disabledColor="#C98F5DCC"
@@ -324,3 +325,4 @@ const Page = () => {
 };
 
 export default Page;
+

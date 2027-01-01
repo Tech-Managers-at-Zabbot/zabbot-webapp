@@ -6,6 +6,7 @@ import { LinearProgress } from "@mui/material";
 import { TfiArrowCircleLeft } from "react-icons/tfi";
 import { TfiArrowCircleRight } from "react-icons/tfi";
 import { useRouter } from "next/navigation";
+import { journeyHref, stepHref } from "@/lib/lessons/routeAliases";
 import { useLoading } from "@/contexts/LoadingProvider";
 import { useTheme } from "@/contexts/ThemeProvider";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -44,7 +45,7 @@ export const LessonProgressCard = ({
       style={{ fontFamily: "Lexend" }}
       onClick={() => {
         if (isClickable) {
-          router.push(`/lesson/${courseId}/${lessonId}/learn-intro`);
+          router.push(stepHref(courseId, lessonId));
           setLoading(true);
         }
       }}
@@ -147,7 +148,7 @@ export const CoursesCard = ({
       }}
       onClick={() => {
         if (isClickable) {
-          router.push(`/lesson/${data?.id}`);
+          router.push(journeyHref(data?.id));
           setLoading(true);
         }
       }}
@@ -255,7 +256,7 @@ export const LessonsCard = ({
       style={{ fontFamily: "Lexend" }}
       onClick={() => {
         if (isClickable) {
-          router.push(`/lesson/${data?.id}`);
+          router.push(journeyHref(data?.id));
           setLoading(true);
         }
       }}
@@ -317,7 +318,7 @@ export const LessonsCard2 = ({
       style={{ fontFamily: "Lexend" }}
       onClick={() => {
         if (isClickable ?? data?.isActive) {
-          router.push(`/lesson/${data?.courseId}/${data?.id}/learn-intro`);
+          router.push(stepHref(data?.courseId, data?.id));
           setLoading(true);
         }
       }}
@@ -387,7 +388,7 @@ export const StepsCard = ({
       }}
       onClick={() => {
         if (isClickable) {
-          router.push(`/lesson/${data?.courseId}/${data?.id}/learn-intro`);
+          router.push(stepHref(data?.courseId, data?.id));
           setLoading(true);
         }
       }}
@@ -644,3 +645,4 @@ const UserLessonDataComponent: React.FC<UserLessonDataComponentProps> = ({
 };
 
 export default UserLessonDataComponent;
+
