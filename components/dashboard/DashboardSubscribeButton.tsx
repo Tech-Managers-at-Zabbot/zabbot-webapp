@@ -45,7 +45,7 @@ export default function DashboardSubscribeButton() {
       ["success", "trialing", "refunded"].includes(item.status));
   const yoruba = currentLanguage === "yoruba";
   const label = previousSubscription
-    ? (yoruba ? "Tun ṣe alabapin" : "Renew Subscription")
+    ? (yoruba ? "Tún ṣe àlábàápín" : "Renew Subscription")
     : (yoruba ? "Ṣe àlábàápín" : "Subscribe");
   // A trial already has a billing relationship. Never start another checkout.
   const href = denied ? "/user-settings?tab=payment&subscribe=1" : "/user-settings?tab=payment";
@@ -53,7 +53,7 @@ export default function DashboardSubscribeButton() {
     <Link
       href={href}
       data-dashboard-subscribe
-      className="lg:hidden inline-flex min-h-11 shrink-0 max-w-[112px] sm:max-w-none items-center justify-center rounded-full bg-[#FFE933] px-3 py-1.5 text-center text-[12px] leading-tight font-bold text-[#012657] shadow-sm hover:bg-[#FFDF52] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#012657]"
+      className="lg:hidden inline-flex min-h-11 shrink-0 max-w-[104px] sm:max-w-none items-center justify-center rounded-full bg-[#FFE933] px-2 py-1.5 sm:px-3 text-center text-[12px] leading-tight font-bold text-[#012657] shadow-sm hover:bg-[#FFDF52] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#012657]"
     >
       {label}
     </Link>
