@@ -66,6 +66,12 @@ function hooks() {
         });
       }
     },
+    useCallback(fn, deps) {
+      const i = index++;
+      const prev = slots[i];
+      if (!prev || deps.some((v, j) => !Object.is(v, prev.deps[j]))) slots[i] = { fn, deps };
+      return slots[i].fn;
+    },
     useLayoutEffect(fn, deps) { return react.useEffect(fn, deps); },
   };
   const jsx = (type, props, key) => ({ type, props, key });
@@ -109,6 +115,8 @@ function mount(file, { href = "https://staging.example.invalid/forgot-password",
     },
   };
   global.window = {
+    setTimeout, clearTimeout,
+    turnstile: { render() { throw Error("widget is mocked"); }, remove() {} },
     location,
     history: {
       replaceState(state, title, value) {
@@ -128,7 +136,12 @@ function mount(file, { href = "https://staging.example.invalid/forgot-password",
     "react/jsx-runtime": render.jsxRuntime,
     "../InAppButton": defaultExport("submit-button"),
     "../NormalInputField": defaultExport("input-field"),
-    "../authPage/SignupTurnstile": defaultExport("turnstile-widget"),
+    "../authPage/SignupTurnstile": {
+      ...loadTS("components/authPage/SignupTurnstile.tsx", {
+        react: render.react, "react/jsx-runtime": render.jsxRuntime,
+      }),
+      ...defaultExport("turnstile-widget"),
+    },
     "../CustomSpinner": { CustomSpinner: "spinner" },
     "react-icons/io5": { IoChevronBackSharp: "icon", IoCloseOutline: "icon" },
     "react-icons/ai": { AiOutlineEye: "icon", AiOutlineEyeInvisible: "icon" },
@@ -150,6 +163,7 @@ function mount(file, { href = "https://staging.example.invalid/forgot-password",
   const input = (id, value) => {
     const field = nodes("input-field").find(node => node.props.id === id);
     assert.ok(field, id);
+    nodes("form")[0].props.onChangeCapture?.();
     field.props.onChange({ target: { value } });
     refresh();
   };
@@ -160,7 +174,7 @@ function mount(file, { href = "https://staging.example.invalid/forgot-password",
     get resets() { return resets; },
     setPending(value) { pending = value; refresh(); },
     setLanguageLoading(value) { languageLoading = value; refresh(); },
-    cleanup() { global.window = previousWindow; },
+    cleanup() { render.unmount(); global.window = previousWindow; },
   };
 }
 
@@ -173,7 +187,7 @@ function withFlag(value, fn) {
   }
 }
 
-test("C01–C03: reset flag off preserves old contract; on renders one action-bound widget and blocks Enter until solved", () => {
+test("C01–C03: reset flag off preserves old contract; on renders one action-bound widget and queues Enter until solved", () => {
   withFlag(undefined, () => {
     const form = mount(Forgot);
     try {
@@ -192,23 +206,23 @@ test("C01–C03: reset flag off preserves old contract; on renders one action-bo
       assert.equal(form.nodes("turnstile-widget").length, 1);
       const widget = form.nodes("turnstile-widget")[0];
       assert.equal(widget.props.action, "password-reset");
+      assert.equal(form.disabled(), false);
+      form.submit(); form.submit(); form.refresh();
       assert.equal(form.disabled(), true);
-      form.submit();
       assert.equal(form.requests.length, 0);
       widget.props.onToken("fake-challenge"); form.refresh();
-      assert.equal(form.disabled(), false);
       form.submit(); form.submit();
       assert.equal(form.requests.length, 1);
       assert.deepEqual(form.requests[0].payload, { email: "test@example.invalid", turnstileToken: "fake-challenge" });
       form.requests[0].handlers.onError(new recovery.PasswordRecoveryError(400)); form.refresh();
-      assert.equal(form.disabled(), true);
+      assert.equal(form.disabled(), false);
       const next = form.nodes("turnstile-widget")[0];
       assert.notEqual(widget.key, next.key);
       assert.equal(form.resets, 1);
       form.submit();
       assert.equal(form.requests.length, 1);
       next.props.onToken("fresh-challenge"); form.refresh();
-      form.submit();
+      assert.equal(form.requests.length, 2);
       assert.equal(form.requests[1].payload.turnstileToken, "fresh-challenge");
     } finally { form.cleanup(); }
   });
@@ -221,7 +235,11 @@ test("C02–C03: challenge expiry, pending submission, and widget remount during
       form.input("email", "test@example.invalid");
       form.nodes("turnstile-widget")[0].props.onToken("verified"); form.refresh();
       form.nodes("turnstile-widget")[0].props.onToken(""); form.refresh();
+      assert.equal(form.disabled(), false);
+      form.submit(); form.refresh();
+      assert.equal(form.requests.length, 0);
       assert.equal(form.disabled(), true);
+      form.input("email", "different@example.invalid");
       form.nodes("turnstile-widget")[0].props.onToken("verified-again"); form.refresh();
       form.setPending(true);
       form.submit();
@@ -229,8 +247,13 @@ test("C02–C03: challenge expiry, pending submission, and widget remount during
       form.setPending(false);
       form.setLanguageLoading(true);
       form.setLanguageLoading(false);
-      assert.equal(form.disabled(), true);
+      assert.equal(form.disabled(), false);
       assert.equal(form.nodes("turnstile-widget").length, 1);
+      form.submit(); form.refresh();
+      assert.equal(form.requests.length, 0, "old token cannot survive language remount");
+      form.nodes("turnstile-widget")[0].props.onToken("post-remount"); form.refresh();
+      assert.equal(form.requests.length, 1);
+      assert.deepEqual(form.requests[0].payload, { email: "different@example.invalid", turnstileToken: "post-remount" });
     } finally { form.cleanup(); }
   });
 });
@@ -406,7 +429,7 @@ test("E2: current-password reuse displays the fixed inline error and lets the us
   } finally { form.cleanup(); }
 });
 
-test("E2: real widget uses compact recovery dimensions on phones, normal desktop dimensions, and fresh challenge on resize", () => {
+test("E2: real widget uses compact recovery dimensions on phones, normal desktop dimensions, and fresh challenge on resize", async () => {
   for (const width of [320, 375, 390, 414, 639, 640, 1024]) {
     const render = hooks();
     const calls = [], removed = [], tokens = [];
@@ -418,6 +441,7 @@ test("E2: real widget uses compact recovery dimensions on phones, normal desktop
     };
     const previousWindow = global.window;
     global.window = {
+      setTimeout, clearTimeout,
       matchMedia: query => { assert.equal(query, "(max-width: 639px)"); return media; },
       turnstile: {
         render: (element, options) => { assert.ok(element); calls.push(options); return String(calls.length); },
@@ -432,14 +456,16 @@ test("E2: real widget uses compact recovery dimensions on phones, normal desktop
       const onToken = token => tokens.push(token);
       const component = () => Widget({ siteKey: "fake-key", action: "password-reset", onToken });
       let tree = render.render(component);
-      findAll(tree, node => node.type === "script")[0].props.onReady();
+      await Promise.resolve(); // shared script loader resolves existing API
       tree = render.render(component);
       const expected = width <= 639 ? "compact" : "normal";
       assert.equal(calls.length, 1);
       assert.equal(calls[0].size, expected);
       assert.equal(calls[0].action, "password-reset");
+      assert.equal(calls[0].appearance, "interaction-only");
+      assert.equal(calls[0].execution, "render");
       const dimensions = findAll(tree, node => node.props?.ref)[0].props.style;
-      assert.deepEqual(dimensions, { width: expected === "compact" ? 150 : 300, minHeight: expected === "compact" ? 140 : 65, flexShrink: 0 });
+      assert.deepEqual(dimensions, { width: expected === "compact" ? 150 : 300, minHeight: 0, flexShrink: 0 });
       calls[0].callback("first-token");
       assert.deepEqual(tokens, ["first-token"]);
       media.matches = !media.matches;
@@ -461,12 +487,12 @@ test("E2: real widget uses compact recovery dimensions on phones, normal desktop
   }
 });
 
-test("E2: Login and Signup still render their unchanged flexible widget without media listeners", () => {
+test("E2: Login and Signup still render their unchanged flexible widget without media listeners", async () => {
   for (const action of ["login", "signup"]) {
     const render = hooks();
     const calls = [], tokens = [];
     const previousWindow = global.window;
-    global.window = { matchMedia() { throw new Error("must not alter login/signup layout"); },
+    global.window = { setTimeout, clearTimeout, matchMedia() { throw new Error("must not alter login/signup layout"); },
       turnstile: { render: (_, options) => { calls.push(options); return "id"; }, remove() {} } };
     try {
       const Widget = loadTS("components/authPage/SignupTurnstile.tsx", {
@@ -475,11 +501,13 @@ test("E2: Login and Signup still render their unchanged flexible widget without 
       const onToken = token => tokens.push(token);
       const component = () => Widget({ siteKey: "test", action, onToken });
       let tree = render.render(component);
-      findAll(tree, node => node.type === "script")[0].props.onReady();
+      await Promise.resolve(); // shared script loader resolves existing API
       tree = render.render(component);
       assert.equal(calls.length, 1);
       assert.equal(calls[0].action, action);
       assert.equal(calls[0].size, "flexible");
+      assert.equal(calls[0].appearance, "interaction-only");
+      assert.equal(calls[0].execution, "render");
       assert.equal(findAll(tree, node => node.props?.ref)[0].props.style, undefined);
       calls[0].callback("verified");
       calls[0]["expired-callback"]();
