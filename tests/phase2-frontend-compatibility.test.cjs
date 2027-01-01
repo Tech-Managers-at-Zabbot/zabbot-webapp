@@ -1089,14 +1089,72 @@ test("login challenge is independent of signup and Google login", () => {
   assert.ok(login.includes('NEXT_PUBLIC_LOGIN_TURNSTILE_ENABLED === "true"'));
   assert.ok(login.includes('action="login"'));
   assert.ok(widget.includes('action = "signup"'));
-  assert.match(login, /if \(submitting.current \|\| isLoginLoading \|\| buttonDisabled \|\| \(turnstileEnabled && !turnstileToken\)\) return/);
+  // A valid form can queue intent before a token is ready, but the actual
+  // protected submission must still refuse a missing token.
+  assert.match(login, /gate\.request\(turnstileEnabled, submitLogin\)/);
+  assert.match(login, /const submitLogin = \(turnstileToken: string\) => \{\s*if \(submitting.current \|\| \(turnstileEnabled && !turnstileToken\)\) return;/);
+  assert.match(login, /onToken=\{gate\.onToken\}/);
+  assert.match(login, /onChangeCapture=\{gate\.cancel\}/);
   assert.match(login, /onError: \(error: any\) => \{\s*submitting.current = false;\s*resetChallenge\(\)/);
-  assert.match(login, /setTurnstileToken\(""\); setChallengeVersion/);
+  assert.match(login, /gate\.invalidate\(\); setChallengeVersion/);
   assert.ok(login.includes("...(turnstileEnabled ? { turnstileToken } : {})"));
   const google = login.slice(login.indexOf('getPageText("or")'));
   assert.ok(google.includes("initiateGoogleSignIn()"));
   assert.ok(!google.includes("!turnstileToken"));
   assert.ok(!login.includes('console.log("Login error:"'));
+});
+
+test("Turnstile gate waits for a fresh token, consumes it once, and cancels stale intent", () => {
+  const originalWindow = globalThis.window;
+  const timers = new Map();
+  let sequence = 0;
+  globalThis.window = {
+    setTimeout: (callback) => { timers.set(++sequence, callback); return sequence; },
+    clearTimeout: (id) => timers.delete(id),
+  };
+  try {
+    // Mock React's hook primitives; network and DOM effects are deliberately
+    // not run. Exercise the real gate callbacks and token/timer refs.
+    const { useTurnstileGate } = loadTS("components/authPage/SignupTurnstile.tsx", {
+      react: {
+        useRef: (current) => ({ current }),
+        useState: (initial) => [initial, () => {}],
+        useCallback: (callback) => callback,
+        useEffect: () => {},
+      },
+    });
+    const gate = useTurnstileGate(true, false);
+    const calls = [];
+    const submit = (token) => calls.push(token);
+    gate.request(true, submit);
+    gate.request(true, submit);
+    gate.onToken("");
+    assert.deepEqual(calls, []);
+    gate.onToken("first");
+    assert.deepEqual(calls, ["first"]);
+    assert.equal(timers.size, 0);
+    gate.request(true, submit);
+    assert.deepEqual(calls, ["first"], "the consumed token cannot be reused");
+    gate.cancel();
+    gate.onToken("second");
+    assert.deepEqual(calls, ["first"], "editing cancels the queued submission");
+    gate.request(true, submit);
+    assert.deepEqual(calls, ["first", "second"]);
+    gate.request(true, submit);
+    for (const timeout of [...timers.values()]) timeout();
+    gate.onToken("late");
+    assert.deepEqual(calls, ["first", "second"], "timeout cancels intent");
+    gate.invalidate();
+    gate.request(true, submit);
+    assert.deepEqual(calls, ["first", "second"], "reset invalidates cached token");
+    gate.cancel();
+    gate.request(false, submit);
+    assert.deepEqual(calls, ["first", "second", ""], "disabled policy is unchanged");
+    assert.equal(timers.size, 0);
+  } finally {
+    if (originalWindow === undefined) delete globalThis.window;
+    else globalThis.window = originalWindow;
+  }
 });
 
 test("login BFF forwards challenge and never sets session cookie on rejection", async () => {
