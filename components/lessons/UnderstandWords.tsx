@@ -24,7 +24,7 @@ function BreakdownRow({word,onPlay}:{word:BiteBreakdownWord;onPlay:(audio:HTMLAu
         {!differentForm&&word.contextGloss&&word.contextGloss!==word.englishGloss&&<p className="text-xs text-[#713C14] [overflow-wrap:anywhere]">Basic meaning: {word.englishGloss}</p>}
       </div>
     </div>
-    <FoundationWordPronunciation word={word} breakdown onPlay={onPlay} baseWord={differentForm}/>
+    <FoundationWordPronunciation word={word} breakdown onPlay={onPlay}/>
   </li>;
 }
 
@@ -66,4 +66,5 @@ export default function UnderstandWords({lessonId,contentId}:{lessonId:string;co
   const entitlementKey=[state,entitlement?.reason??"",entitlement?.accessUntil??"",userDetails?.role??""].join(":");
   return <Breakdown key={JSON.stringify([userId,lessonId,contentId,entitlementKey])} userId={userId} lessonId={lessonId} contentId={contentId} entitlementKey={entitlementKey}/>;
 }
+
 
