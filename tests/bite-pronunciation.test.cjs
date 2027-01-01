@@ -100,3 +100,16 @@ test('normal Bite integrates the guide, fallback, and corrected tone modal descr
   assert.match(source,/Re: \{\s+title: "RE",\s+description: "Represents a mid-level/);
   assert.match(source,/Mi: \{\s+title: "MI",\s+description: "Represents a high/);
 });
+
+test('hyphenated Yoruba compounds keep spelling and tone alignment while exposing a guide', () => {
+  const phrase = 'Orílẹ̀-èdè wo ni o ti wá?';
+  const expected = 'Re Mi Do Do Do Re Re Re Re Mi';
+  const result = getBitePronunciation(phrase, expected);
+  assert.ok(result.guide);
+  assert.equal(result.guide, 'oh-ree-leh ay-day woh nee oh tee wah?');
+  assert.equal(result.words.map(w => w.map(l => l.text).join('')).join(' '), phrase);
+  assert.equal(result.words.flat().filter(l => l.tone).map(l => l.tone).join(' '), expected);
+  assert.equal(getBitePronunciation('Orílẹ̀--èdè', 'Re Mi Do Do Do').guide, null);
+  assert.equal(getBitePronunciation('Orílẹ̀-abc', 'Re Mi Do Re')?.guide ?? null, null);
+  assert.equal(getBitePronunciation("Orílẹ̀'èdè", 'Re Mi Do Do Do').guide, null);
+});
