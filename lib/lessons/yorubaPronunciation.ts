@@ -39,6 +39,14 @@ function isSyllabicNasal(base: string, marked: YorubaTone | null, prev: string, 
 }
 
 function cueForWord(letters: ToneLetter[]): string | null {
+  // A single internal ASCII hyphen separates compound-word parts (e.g. Orílẹ̀-èdè).
+  // Keep original tone letters intact; generate a cue only if every part is supported.
+  const hyphens = letters.flatMap((letter, index) => letter.text === "-" ? [index] : []);
+  if (hyphens.some(index => index > 0 && index < letters.length - 1)) {
+    const boundaries = [-1, ...hyphens, letters.length];
+    const cues = boundaries.slice(1).map((end, index) => cueForWord(letters.slice(boundaries[index] + 1, end)));
+    return cues.every(cue => cue !== null) ? cues.join(" ") : null;
+  }
   const parts: string[] = [];
   let onset = "";
   let trailingPunctuation = "";
