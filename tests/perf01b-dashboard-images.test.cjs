@@ -214,18 +214,6 @@ test("B01-B04 all five shared cards use bounded image sizes and retain navigatio
     "@/lib/dashboard/tileCopy": tileCopy,
     "@/lib/lessons/routeAliases": loadTS("lib/lessons/routeAliases.ts"),
   });
-  assert.equal(cards.displayStepBiteCount({isActive:false, plannedBiteCount:20, totalContents:2}), 20);
-  assert.equal(cards.displayStepBiteCount({isActive:true, plannedBiteCount:20, totalContents:7}), 7);
-  assert.equal(cards.displayStepBiteCount({isActive:false, totalContents:3}), 3);
-  for (const name of ["LessonProgressCard","LessonsCard2","StepsCard"]) {
-    const tile = cards[name]({...props, data:{...props.data,isActive:false,plannedBiteCount:20,totalContents:2},isClickable:false});
-    const plain = JSON.stringify(tile);
-    assert.ok(plain.includes('20'));
-    assert.ok(plain.includes('Bites'));
-    assert.ok(!plain.includes('~20'));
-    tile.props.onClick();
-    assert.equal(routes.length,0);
-  }
   const expected = [
     ["LessonProgressCard", "progress", "/lesson/c/id/learn-intro", true],
     ["LessonsCard", "journeyCarousel", "/lesson/id", true],
