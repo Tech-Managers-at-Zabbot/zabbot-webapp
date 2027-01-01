@@ -22,7 +22,7 @@ import { getGoogleAuthErrorMessage } from "@/utilities/utilities";
 import { usePageLanguage } from "@/contexts/LanguageContext";
 import { useUser } from "@/contexts/UserContext";
 
-import SignupTurnstile, { useTurnstileGate, TurnstileProgress } from "./SignupTurnstile";
+import SignupTurnstile from "./SignupTurnstile";
 
 const REMEMBERED_EMAIL_KEY = "remembered_email";
 
@@ -30,11 +30,11 @@ const LoginAuth: React.FC = () => {
   const { getPageText, isPageLoading: isLanguageLoading } =
     usePageLanguage("login");
   const turnstileEnabled = process.env.NEXT_PUBLIC_LOGIN_TURNSTILE_ENABLED === "true";
-  const gate = useTurnstileGate(turnstileEnabled, isLanguageLoading);
+  const [turnstileToken, setTurnstileToken] = useState("");
   const [challengeVersion, setChallengeVersion] = useState(0);
   const submitting = useRef(false);
   const resetChallenge = () => {
-    if (turnstileEnabled) { gate.invalidate(); setChallengeVersion(v => v + 1); }
+    if (turnstileEnabled) { setTurnstileToken(""); setChallengeVersion(v => v + 1); }
   };
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -87,13 +87,9 @@ const LoginAuth: React.FC = () => {
     setButtonDisabled(!(isEmailValid && isPasswordValid));
   }, [email, password]);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submitting.current || isLoginLoading || isGoogleAuthLoading || buttonDisabled) return;
-    gate.request(turnstileEnabled, submitLogin);
-  };
-  const submitLogin = (turnstileToken: string) => {
-    if (submitting.current || (turnstileEnabled && !turnstileToken)) return;
+    if (submitting.current || isLoginLoading || buttonDisabled || (turnstileEnabled && !turnstileToken)) return;
     if (!email || !password) {
       setError({
         emailError: !email,
@@ -205,7 +201,7 @@ const LoginAuth: React.FC = () => {
           {getPageText("login")}
         </h1>
       </div>
-      <form className="flex flex-col gap-[32px]" onSubmit={handleLogin} onChangeCapture={gate.cancel}>
+      <form className="flex flex-col gap-[32px]">
         {/* onClick={handleLogin} */}
         <div>
           <label
@@ -340,7 +336,7 @@ const LoginAuth: React.FC = () => {
           </div>
         </div>
 
-        {turnstileEnabled && <SignupTurnstile key={challengeVersion} action="login" siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || ""} onToken={gate.onToken} />}
+        {turnstileEnabled && <SignupTurnstile key={challengeVersion} action="login" siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || ""} onToken={setTurnstileToken} />}
         <div className="">
           <InAppButton
             disabled={
@@ -348,14 +344,14 @@ const LoginAuth: React.FC = () => {
               isLoginLoading ||
               isResetLoading ||
               isCreateAccountLoading ||
-              buttonDisabled || gate.waiting
+              buttonDisabled || (turnstileEnabled && !turnstileToken)
             }
             disabledColor={appColors.disabledButtonBlue}
             background={appColors.darkRoyalBlueForBtn}
             width="100%"
-            type="submit"
+            onClick={(e: any) => handleLogin(e)}
           >
-            {gate.waiting ? "Verifying security…" : isLoginLoading ? (
+            {isLoginLoading ? (
               <CustomSpinner spinnerColor="#8B8D98" />
             ) : (
               <div>
@@ -364,7 +360,6 @@ const LoginAuth: React.FC = () => {
               </div>
             )}
           </InAppButton>
-          <TurnstileProgress waiting={gate.waiting} timedOut={gate.timedOut} />
         </div>
         <div
           className="flex gap-[5px] justify-center items-center font-[500] text-[16px] leading-[145%]"
@@ -379,7 +374,7 @@ const LoginAuth: React.FC = () => {
               isGoogleAuthLoading ||
               isLoginLoading ||
               isResetLoading ||
-              isCreateAccountLoading || gate.waiting
+              isCreateAccountLoading
             }
             disabledColor={appColors.gray300}
             borderRadius="50px"
@@ -388,9 +383,7 @@ const LoginAuth: React.FC = () => {
             width="100%"
             color="#007AB2"
             border="1px solid #84D8FF"
-            type="button"
             onClick={() => {
-              gate.cancel();
               if (searchParams.get("referer") === "upcoming_invoice") {
                 sessionStorage.setItem("zabbot_payment_google_intent", String(Date.now()));
               } else {
