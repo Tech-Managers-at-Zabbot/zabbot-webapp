@@ -15,6 +15,14 @@ import { getTileCopy } from "@/lib/dashboard/tileCopy";
 import { IoIosArrowDroprightCircle } from "react-icons/io";
 import InAppButton from "../InAppButton";
 
+// Planned metadata is used solely for inactive tiles. Active Steps retain the
+// live vocabulary count from the API, never a planned count.
+export function displayStepBiteCount(data: Record<string, any>) {
+  const planned = data?.plannedBiteCount;
+  return data?.isActive === false && Number.isInteger(planned) && planned > 0
+    ? planned : (data?.totalContents ?? 0);
+}
+
 export const LessonProgressCard = ({
   data,
   courseId,
@@ -33,6 +41,7 @@ export const LessonProgressCard = ({
   const router = useRouter();
   const { currentLanguage } = useLanguage();
   const copy = getTileCopy(currentLanguage);
+  const biteCount = displayStepBiteCount(data);
 
   const { setLoading } = useLoading();
 
@@ -98,7 +107,7 @@ export const LessonProgressCard = ({
         <div className="flex flex-col gap-[4px]">
           <div className="font-medium text-[11px] sm:text-[12px] flex flex-wrap gap-x-2 justify-between leading-[145%] text-[#1D2739]">
             <span>{data?.estimatedDuration} {copy.minute}</span>
-            <span>{data?.totalContents} {data?.totalContents === 1 ? copy.bite : copy.bites}</span>
+            <span>{biteCount} {biteCount === 1 ? copy.bite : copy.bites}</span>
           </div>
           <div className="w-full">
             <LinearProgress
@@ -305,6 +314,7 @@ export const LessonsCard2 = ({
   const router = useRouter();
   const { currentLanguage } = useLanguage();
   const copy = getTileCopy(currentLanguage);
+  const biteCount = displayStepBiteCount(data);
   const { setLoading } = useLoading();
   const { theme } = useTheme();
 
@@ -352,8 +362,8 @@ export const LessonsCard2 = ({
           >
             <span>{data?.estimatedDuration} {copy.minute}</span>
             <span>
-              {data?.totalContents}{" "}
-              {data?.totalContents === 1 ? copy.bite : copy.bites}
+              {biteCount}{" "}
+              {biteCount === 1 ? copy.bite : copy.bites}
             </span>
           </div>
         </div>
@@ -372,6 +382,7 @@ export const StepsCard = ({
   const router = useRouter();
   const { currentLanguage } = useLanguage();
   const copy = getTileCopy(currentLanguage);
+  const biteCount = displayStepBiteCount(data);
   const { setLoading } = useLoading();
 
   const { theme } = useTheme();
@@ -463,8 +474,8 @@ export const StepsCard = ({
           >
             <span>{data?.estimatedDuration} {copy.minute}</span>
             <span>
-              {data?.totalContents}{" "}
-              {data?.totalContents === 1 ? copy.bite : copy.bites}
+              {biteCount}{" "}
+              {biteCount === 1 ? copy.bite : copy.bites}
             </span>
           </div>
         </div>

@@ -222,17 +222,12 @@ export const CourseDetailsTab: React.FC<CourseDetailsTabProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">
-            Estimated Duration (minutes)
+            Estimated Duration (minutes, calculated from Steps)
           </label>
           <input
             type="number"
-            value={courseData.estimatedDuration || ""}
-            onChange={(e) =>
-              onCourseChange(
-                "estimatedDuration",
-                parseInt(e.target.value) || undefined
-              )
-            }
+            value={courseData.estimatedDuration ?? 0}
+            readOnly
             className="w-full px-3 py-2 text-[#252525] border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>

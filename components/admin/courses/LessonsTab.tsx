@@ -409,10 +409,15 @@ export const LessonsTab: React.FC<LessonsTabProps> = ({
 
   const handleSaveLesson = () => {
     if (editingLesson) {
-      const { description, estimatedDuration, headLineTag, isActive, objectives, orderNumber, outcomes, title, id } = editingLesson;
+      const plan = editingLesson.plannedBiteCount;
+      if (plan != null && (!Number.isInteger(plan) || plan < 1 || plan > 250)) {
+        addAlert("Error", "Planned Bite count must be a whole number between 1 and 250", "error");
+        return;
+      }
+      const { description, estimatedDuration, plannedBiteCount, headLineTag, isActive, objectives, orderNumber, outcomes, title, id } = editingLesson;
       handleUpdateLessonById({
         lessonId: editingLesson.id || '',
-        updateData: { description, estimatedDuration, headLineTag, isActive, objectives, orderNumber, outcomes, title, id },
+        updateData: { description, estimatedDuration, plannedBiteCount, headLineTag, isActive, objectives, orderNumber, outcomes, title, id },
       });
       setEditingLesson(null);
     }
