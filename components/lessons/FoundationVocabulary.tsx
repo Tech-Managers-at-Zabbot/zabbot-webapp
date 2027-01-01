@@ -50,8 +50,9 @@ function Practice({lessonId,userId,entitlementKey}:{lessonId:string;userId:strin
     refetchOnMount:"always",refetchOnWindowFocus:"always",refetchOnReconnect:"always",
     refetchInterval:open?30000:false,refetchIntervalInBackground:false,
   });
-  // Never render old data on a failed request or while revalidating access.
-  const words=query.isSuccess&&!query.isFetching?query.data:undefined;
+  // Keep successful same-scope rows mounted during background revalidation.
+  // Errors, empty responses and entitlement scope changes still clear media.
+  const words=query.isSuccess?query.data:undefined;
   const index=words?Math.min(position,Math.max(0,words.length-1)):0;
   const current=words?.[index];
   useEffect(()=>{
@@ -74,7 +75,7 @@ function Practice({lessonId,userId,entitlementKey}:{lessonId:string;userId:strin
       {!open?<button ref={tileButton} type="button" onClick={start} className={primary}>Explore {words?.length} {words?.length===1?"word":"words"}</button>:<button type="button" onClick={exit} className={button}>Back to Step</button>}
     </div>
     {open&&<div className="mt-4 space-y-3">
-      {query.isFetching||query.isPending?<p role="status" className="text-sm">Checking Foundation Vocabulary…</p>:
+      {!words&&(query.isFetching||query.isPending)?<p role="status" className="text-sm">Checking Foundation Vocabulary…</p>:
         query.isError?<div role="status" className="space-y-2"><p className="text-sm">Foundation Vocabulary is unavailable right now. You can still continue the Step.</p><button className={button} type="button" onClick={()=>void query.refetch()}>Retry</button></div>:
         current&&<>
           <h4 ref={cardHeading} tabIndex={-1} className="text-sm font-medium text-[#713C14] outline-none" aria-live="polite">Word {index+1} of {words?.length}</h4>
@@ -101,4 +102,5 @@ export default function FoundationVocabulary({lessonId}:{lessonId:string}) {
   // New scope unmounts old audio and state; gcTime=0 discards inactive queries.
   return <Practice key={JSON.stringify([userId,lessonId,entitlementKey])} userId={userId} lessonId={lessonId} entitlementKey={entitlementKey}/>;
 }
+
 
