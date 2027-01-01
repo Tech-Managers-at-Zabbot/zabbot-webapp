@@ -4,7 +4,6 @@ import {useEffect,useRef,useState} from "react";
 import {Pause,Volume2,X} from "lucide-react";
 import type {FoundationMedia,FoundationWord} from "@/lib/lessons/foundationVocabulary";
 
-const voiceLabel=(voice:FoundationMedia["voice"])=>voice==="female"?"Female voice":voice==="male"?"Male voice":"Recording";
 const focus="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B83C0D]";
 
 function ImagePreview({image,gloss,compact}:{image:FoundationMedia;gloss:string;compact:boolean}){
@@ -86,28 +85,14 @@ function PronunciationPlayer({recording,label,breakdown,onPlay,randomRecordings}
     <audio ref={audioRef} src={recording.url} preload="none" hidden data-word-breakdown-audio={breakdown?"true":undefined}
       aria-label={label} onPlay={e=>{setPlaying(true);setPending(false);setError(false);onPlay?.(e.currentTarget);}}
       onPause={e=>{if(e.currentTarget.paused)stop();}} onEnded={stop} onError={()=>{stop();setError(true);}}/>
-    {error&&<p role="status" className="basis-full text-xs text-red-700">{breakdown?"Recording could not be played. Try again.":"Recording could not be played. Try again or choose another voice."}</p>}
+    {error&&<p role="status" className="basis-full text-xs text-red-700">Recording could not be played. Try again.</p>}
   </>;
 }
 
-export function FoundationWordPronunciation({word,breakdown=false,onPlay,baseWord=false}:{word:FoundationWord;breakdown?:boolean;onPlay?:(audio:HTMLAudioElement)=>void;baseWord?:boolean}){
+export function FoundationWordPronunciation({word,breakdown=false,onPlay}:{word:FoundationWord;breakdown?:boolean;onPlay?:(audio:HTMLAudioElement)=>void}){
   const recordings=word.media.filter(m=>m.kind==="audio");
-  const [selected,setSelected]=useState(recordings[0]?.id??"");
-  const recording=recordings.find(m=>m.id===selected)??recordings[0];
-  if(!recording)return null;
-  const wordLabel=(baseWord?"base word ":"")+"pronunciation of "+word.yorubaText;
-  if(breakdown)return <div className="flex flex-wrap items-center gap-2 min-w-0">
-    <PronunciationPlayer key={JSON.stringify(recordings.map(m=>[m.id,m.url]))} recording={recordings[0]} randomRecordings={recordings} label={wordLabel} breakdown onPlay={onPlay}/>
-    {baseWord&&<span className="text-xs text-[#713C14]">Base word pronunciation</span>}
-  </div>;
-  const label=(baseWord?"base word ":"")+"pronunciation of "+word.yorubaText+", "+voiceLabel(recording.voice);
+  if(!recordings.length)return null;
   return <div className={"flex flex-wrap items-center gap-2 min-w-0 "+(breakdown?"":"justify-center")}>
-    <PronunciationPlayer key={recording.id+"|"+recording.url} recording={recording} label={label} breakdown={breakdown} onPlay={onPlay}/>
-    {recordings.length>1?<select aria-label={"Pronunciation voice for "+word.yorubaText} value={recording.id}
-      className={"min-h-11 min-w-0 max-w-full rounded-lg border border-[#D2AA79] bg-white px-2 text-sm text-[#713C14] "+focus}
-      onChange={e=>setSelected(e.target.value)}>
-      {recordings.map((m,i)=><option key={m.id} value={m.id}>{voiceLabel(m.voice)}{recordings.filter(r=>r.voice===m.voice).length>1?" "+(recordings.slice(0,i+1).filter(r=>r.voice===m.voice).length):""}</option>)}
-    </select>:<span className="text-xs text-[#713C14]">{voiceLabel(recording.voice)}</span>}
-    {baseWord&&<span className="text-xs text-[#713C14]">Base word pronunciation</span>}
+    <PronunciationPlayer key={JSON.stringify(recordings.map(m=>[m.id,m.url]))} recording={recordings[0]} randomRecordings={recordings} label={"pronunciation of "+word.yorubaText} breakdown={breakdown} onPlay={onPlay}/>
   </div>;
 }
