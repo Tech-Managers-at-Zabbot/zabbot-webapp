@@ -212,6 +212,7 @@ test("B01-B04 all five shared cards use bounded image sizes and retain navigatio
     "@/contexts/ThemeProvider": { useTheme: () => ({ theme: "light" }) },
     "@/contexts/LanguageContext": { useLanguage: () => ({ currentLanguage: language }) },
     "@/lib/dashboard/tileCopy": tileCopy,
+    "@/lib/lessons/routeAliases": loadTS("lib/lessons/routeAliases.ts"),
   });
   const expected = [
     ["LessonProgressCard", "progress", "/lesson/c/id/learn-intro", true],
@@ -296,6 +297,7 @@ test("LOC-01: overlay switches EN/YO/EN, preserves exact approved copy, and neve
     react: {}, "react/jsx-runtime": jsxRuntime, "next/link": def("link"),
     "@/contexts/LanguageContext": { useLanguage: () => ({ currentLanguage: language }) },
     "@/lib/dashboard/tileCopy": tileCopy,
+    "@/lib/lessons/routeAliases": loadTS("lib/lessons/routeAliases.ts"),
   });
   for (const lang of ["english", "yoruba", "english"]) {
     language = lang;
@@ -324,3 +326,4 @@ test("LOC-01: overlay switches EN/YO/EN, preserves exact approved copy, and neve
   assert.equal(tileCopy.getTileCopy("yoruba").viewPlans, "Wo àwọn ètò ìforúkọsílẹ̀");
   assert.deepEqual(tileCopy.getTileCopy("french"), tileCopy.getTileCopy("english"));
 });
+
