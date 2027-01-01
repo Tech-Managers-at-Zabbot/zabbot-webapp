@@ -212,8 +212,29 @@ test("B01-B04 all five shared cards use bounded image sizes and retain navigatio
     "@/contexts/ThemeProvider": { useTheme: () => ({ theme: "light" }) },
     "@/contexts/LanguageContext": { useLanguage: () => ({ currentLanguage: language }) },
     "@/lib/dashboard/tileCopy": tileCopy,
+    "@/lib/dashboard/plannedBiteCounts": loadTS("lib/dashboard/plannedBiteCounts.ts"),
     "@/lib/lessons/routeAliases": loadTS("lib/lessons/routeAliases.ts"),
   });
+  const plannedId = "bd630fa0-886a-4a3a-881c-da904d3cf21c";
+  const expectedPlan = 7;
+  const display = loadTS("lib/dashboard/plannedBiteCounts.ts").displayStepBiteCount;
+  assert.equal(display({id:plannedId,isActive:false,totalContents:0}),expectedPlan);
+  assert.equal(display({id:plannedId,isActive:false,totalContents:1}),1);
+  assert.equal(display({id:plannedId,isActive:true,totalContents:0}),0);
+  assert.equal(display({id:plannedId,isActive:true,totalContents:9}),9);
+  assert.equal(display({id:plannedId,isActive:false}),0);
+  assert.equal(display({id:"unknown",isActive:false,totalContents:0}),0);
+  assert.equal(display({id:"__proto__",isActive:false,totalContents:0}),0);
+  for (const name of ["LessonProgressCard","LessonsCard2","StepsCard"]) {
+    const planned = cards[name]({...props,data:{...props.data,id:plannedId,isActive:false,totalContents:0},isClickable:false});
+    assert.ok(JSON.stringify(planned).includes(String(expectedPlan)));
+    assert.ok(JSON.stringify(planned).includes("Bites"));
+    planned.props.onClick();
+    assert.equal(routes.length,0);
+    const actual = cards[name]({...props,data:{...props.data,id:plannedId,isActive:false,totalContents:1},isClickable:false});
+    assert.ok(JSON.stringify(actual).includes("Bite"));
+    assert.ok(!JSON.stringify(actual).includes("Bites"));
+  }
   const expected = [
     ["LessonProgressCard", "progress", "/lesson/c/id/learn-intro", true],
     ["LessonsCard", "journeyCarousel", "/lesson/id", true],
