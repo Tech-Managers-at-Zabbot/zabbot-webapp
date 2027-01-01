@@ -73,6 +73,7 @@ export interface Lesson {
   headLineTag?: string;
   languageId?:string;
   estimatedDuration?: number | any;
+  plannedBiteCount?: number | null;
   outcomes?: string;
   objectives?: string;
   lessonImg?:string;
