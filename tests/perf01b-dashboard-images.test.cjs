@@ -219,10 +219,15 @@ test("B01-B04 all five shared cards use bounded image sizes and retain navigatio
   const expectedPlan = 7;
   const display = loadTS("lib/dashboard/plannedBiteCounts.ts").displayStepBiteCount;
   assert.equal(display({id:plannedId,isActive:false,totalContents:0}),expectedPlan);
-  assert.equal(display({id:plannedId,isActive:false,totalContents:1}),1);
+  assert.equal(display({id:plannedId,isActive:false,totalContents:1}),expectedPlan);
   assert.equal(display({id:plannedId,isActive:true,totalContents:0}),0);
   assert.equal(display({id:plannedId,isActive:true,totalContents:9}),9);
-  assert.equal(display({id:plannedId,isActive:false}),0);
+  assert.equal(display({id:plannedId,isActive:false}),expectedPlan);
+  assert.equal(display({id:"unknown",isActive:false,totalContents:4}),4);
+  assert.equal(display({id:plannedId,totalContents:1}),1);
+  assert.equal(display({id:"47b36ea5-a032-4002-bd89-cf0779943bb7",isActive:false,totalContents:4}),17);
+  assert.equal(display({id:"be5d57e3-2583-471d-ba24-28afd9546d29",isActive:false,totalContents:35}),35);
+  assert.equal(display({id:"33ee4b42-89e9-47a7-b72c-2c34cd7666c0",isActive:false,totalContents:1}),14);
   assert.equal(display({id:"unknown",isActive:false,totalContents:0}),0);
   assert.equal(display({id:"__proto__",isActive:false,totalContents:0}),0);
   for (const name of ["LessonProgressCard","LessonsCard2","StepsCard"]) {
@@ -231,7 +236,12 @@ test("B01-B04 all five shared cards use bounded image sizes and retain navigatio
     assert.ok(JSON.stringify(planned).includes("Bites"));
     planned.props.onClick();
     assert.equal(routes.length,0);
-    const actual = cards[name]({...props,data:{...props.data,id:plannedId,isActive:false,totalContents:1},isClickable:false});
+    const partial = cards[name]({...props,data:{...props.data,id:plannedId,isActive:false,totalContents:1},isClickable:false});
+    assert.ok(JSON.stringify(partial).includes(String(expectedPlan)));
+    assert.ok(JSON.stringify(partial).includes("Bites"));
+    partial.props.onClick();
+    assert.equal(routes.length,0);
+    const actual = cards[name]({...props,data:{...props.data,id:plannedId,isActive:true,totalContents:1},isClickable:false});
     assert.ok(JSON.stringify(actual).includes("Bite"));
     assert.ok(!JSON.stringify(actual).includes("Bites"));
   }
