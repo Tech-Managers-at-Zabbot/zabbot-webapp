@@ -10,6 +10,7 @@ import LanguageToggle from "@/components/languageToggle/LanguageToggle";
 import { FaArrowRight } from "react-icons/fa6";
 import { Clock, Volume2, CheckCircle, Headphones } from "lucide-react";
 import { useRouter, useParams } from "next/navigation";
+import { stepHref } from "@/lib/lessons/routeAliases";
 import { CustomSpinner } from "@/components/CustomSpinner";
 import { LuAudioWaveform } from "react-icons/lu";
 import { TalkingDrumIcon } from "@/constants/SvgPaths";
@@ -29,7 +30,7 @@ const LessonDescriptionComponent = ({
 
   const handleStartLesson = () => {
     setStartLoading(true);
-    router.push(`/lesson/${lesson?.courseId}/${lesson?.id}`);
+    router.push(stepHref(lesson?.courseId, lesson?.id, "bites"));
   };
 
   return (
@@ -219,7 +220,7 @@ const LessonDescriptionComponent = ({
             onClick={() => {
               if (startLoading || dashboardLoading) return;
               setStartLoading(true);
-              router.push(`/lesson/${lesson?.courseId}/${lesson?.id}`);
+              router.push(stepHref(lesson?.courseId, lesson?.id, "bites"));
             }}
           >
             {startLoading ? (
@@ -397,11 +398,24 @@ const Page = () => {
 
   const { courseId, lessonId } = params;
 
-  const { data: lessonData, isLoading } = useGetLessonWithContents(lessonId);
+  const router = useRouter();
+  const { data: lessonData, isLoading, isError } = useGetLessonWithContents(lessonId);
 
   const lesson = lessonData?.data?.lesson;
 
   const contents = lessonData?.data?.contents;
+
+  // A direct link to unavailable or unauthorized material must not render stale
+  // content or leave the learner on an indefinite loading screen.
+  if (isError || (!isLoading && !lesson)) {
+    return (
+      <section className="bg-[#fef7d0] min-h-screen flex flex-col items-center justify-center gap-6 px-6 text-center">
+        <h1 className="text-[#620000] text-2xl font-semibold">This content is not yet available.</h1>
+        <button type="button" className="rounded-lg bg-[#EB5017] text-white px-6 py-3"
+          onClick={() => router.push("/user-dashboard")}>Back to Dashboard</button>
+      </section>
+    );
+  }
 
   return (
     <div>
@@ -448,3 +462,4 @@ const Page = () => {
 };
 
 export default Page;
+
