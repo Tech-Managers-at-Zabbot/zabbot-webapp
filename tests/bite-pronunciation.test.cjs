@@ -113,3 +113,115 @@ test('hyphenated Yoruba compounds keep spelling and tone alignment while exposin
   assert.equal(getBitePronunciation('Orílẹ̀-abc', 'Re Mi Do Re')?.guide ?? null, null);
   assert.equal(getBitePronunciation("Orílẹ̀'èdè", 'Re Mi Do Do Do').guide, null);
 });
+
+test('all 17 Step 5 vocabulary cards expose a guide and retain approved tone alignment', () => {
+  const step5 = [
+  [
+    "B01",
+    "Níbo ni o ti wá?",
+    "Mi Re Re Re Re Mi"
+  ],
+  [
+    "B02",
+    "Níbo ni ẹ ti wá?",
+    "Mi Re Re Re Re Mi"
+  ],
+  [
+    "B03",
+    "Mo wá láti Èkó.",
+    "Re Mi Mi Re Do Mi"
+  ],
+  [
+    "B04",
+    "Mo wá láti Ìbàdàn.",
+    "Re Mi Mi Re Do Do Do"
+  ],
+  [
+    "B05",
+    "Ìlú wo ni o ti wá?",
+    "Do Mi Re Re Re Re Mi"
+  ],
+  [
+    "B06",
+    "Orílẹ̀-èdè wo ni o ti wá?",
+    "Re Mi Do Do Do Re Re Re Re Mi"
+  ],
+  [
+    "B07",
+    "Mo wá láti Canada.",
+    "Re Mi Mi Re"
+  ],
+  [
+    "B08",
+    "Níbo ni òun ń gbé?",
+    "Mi Re Re Do Re Mi Mi"
+  ],
+  [
+    "B09",
+    "Níbo ni ẹ̀yin ń gbé?",
+    "Mi Re Re Do Re Mi Mi"
+  ],
+  [
+    "B10",
+    "Mo ń gbé ní Atlanta.",
+    "Re Mi Mi Mi"
+  ],
+  [
+    "B11",
+    "Mo ń gbé ní London.",
+    "Re Mi Mi Mi"
+  ],
+  [
+    "B12",
+    "Níbo ni wọ́n bí ẹ sí?",
+    "Mi Re Re Mi Mi Re Mi"
+  ],
+  [
+    "B13",
+    "London ni wọ́n ti bí mi.",
+    "Re Mi Re Mi Re"
+  ],
+  [
+    "B14",
+    "Mo dàgbà sí Èkó.",
+    "Re Do Do Mi Do Mi"
+  ],
+  [
+    "B15",
+    "Bàbá mi wá láti Ọ̀yọ́.",
+    "Do Mi Re Mi Mi Re Do Mi"
+  ],
+  [
+    "B16",
+    "Ìyá mi wá láti Abẹ́òkúta.",
+    "Do Mi Re Mi Mi Re Re Mi Do Mi Re"
+  ],
+  [
+    "B17",
+    "Ìbàdàn ni ìlú ìbílẹ̀ mi.",
+    "Do Do Do Re Do Mi Do Mi Do Re"
+  ]
+];
+  for (const [key, phrase, stored] of step5) {
+    const result = getBitePronunciation(phrase, stored);
+    assert.ok(result?.guide, key + ': missing guide');
+    assert.equal(result.words.map(w => w.map(l => l.text).join('')).join(' '), phrase.normalize('NFC'), key);
+    assert.equal(result.words.flat().filter(l => l.tone).map(l => l.tone).join(' '), stored, key);
+  }
+});
+test('approved English place names have English stress cues and no invented Yoruba tones', () => {
+  const examples = [
+    ['Mo wá láti Canada.', 'Re Mi Mi Re', 'KAN-uh-duh.', 'Canada.'],
+    ['Mo ń gbé ní Atlanta.', 'Re Mi Mi Mi', 'at-LAN-tuh.', 'Atlanta.'],
+    ['Mo ń gbé ní London.', 'Re Mi Mi Mi', 'LUN-duhn.', 'London.'],
+    ['London ni wọ́n ti bí mi.', 'Re Mi Re Mi Re', 'LUN-duhn', 'London'],
+  ];
+  for (const [phrase, stored, cue, name] of examples) {
+    const result = getBitePronunciation(phrase, stored);
+    assert.ok(result?.guide?.includes(cue));
+    const nameLetters = result.words.find(w => w.map(l => l.text).join('') === name);
+    assert.ok(nameLetters?.every(l => l.tone === null));
+  }
+  assert.equal(getBitePronunciation('Canada', 'Re'), null);
+  assert.equal(getBitePronunciation('Mo wá láti XYZ.', 'Re Mi Mi Re'), null);
+});
