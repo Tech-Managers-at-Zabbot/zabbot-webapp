@@ -44,6 +44,7 @@ function mount({ pathname = "/user-dashboard", tab = "", role = "user" } = {}) {
     "../MainDropdown": def("mockDropdown"),
     "./PremiumMenuIcon": def("mockPremiumIcon"),
     "../languageToggle/LanguageToggle": def("mockLanguageToggle"),
+    "./DashboardSubscribeButton": def("mockSubscribeButton"),
     "../general/Modal": { Modal: "mockModal" },
     "../InAppButton": def("mockButton"),
     "../CustomSpinner": { CustomSpinner: "mockSpinner" },
