@@ -12,6 +12,20 @@ const vowels = new Set(Object.keys(vowelSounds));
 const consonants = new Set(["b", "d", "f", "g", "h", "j", "k", "l", "m", "n", "p", "r", "s", "ṣ", "t", "w", "y"]);
 const punctuation = /^[.,!?;:()"'’‘“”–—-]$/u;
 
+// Approved non-Yorùbá place names used in Step 5. English stress cues are
+// separate from Yorùbá Do/Re/Mi tones; never assign the names tonal marks.
+// Exact case-sensitive matches avoid silently treating other words as English.
+function nonYorubaPlaceCue(word: string): string | null {
+  const match = /^(Canada|Atlanta|London)([.,!?;:]*)$/u.exec(word);
+  if (!match) return null;
+  const cues: Record<string, string> = {
+    Canada: "KAN-uh-duh",
+    Atlanta: "at-LAN-tuh",
+    London: "LUN-duhn",
+  };
+  return cues[match[1]] + match[2];
+}
+
 function withoutTone(text: string) {
   return text.normalize("NFD").replace(/[\u0300\u0301\u0304]/g, "").normalize("NFC").toLowerCase();
 }
@@ -94,6 +108,10 @@ export function getBitePronunciation(phrase: unknown, storedTones: unknown): Bit
     // Keep a combining tone mark and underdot attached to their base letter.
     const graphemes = word.match(/\P{M}\p{M}*/gu) ?? [];
     if (graphemes.join("") !== word) return null;
+    if (nonYorubaPlaceCue(word) !== null) {
+      words.push(graphemes.map(text => ({ text, tone: null })));
+      continue;
+    }
     const bases = graphemes.map(withoutTone);
     const letters: ToneLetter[] = [];
     for (let i = 0; i < graphemes.length; i++) {
@@ -112,6 +130,6 @@ export function getBitePronunciation(phrase: unknown, storedTones: unknown): Bit
     words.push(letters);
   }
   if (!words.some(word => word.some(letter => letter.tone))) return null;
-  const cues = words.map(cueForWord);
+  const cues = words.map(word => nonYorubaPlaceCue(word.map(letter => letter.text).join("")) ?? cueForWord(word));
   return { words, guide: cues.every(cue => cue !== null) ? cues.join(" ") : null };
 }
