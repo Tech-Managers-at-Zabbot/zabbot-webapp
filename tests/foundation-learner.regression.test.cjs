@@ -10,9 +10,9 @@ test("accept one validated recording, both validated voices, optional image, sor
 test("reject wrong Step, malformed media, missing audio, duplicate positions/IDs and invalid tones",()=>{for(const value of [{lessonId:"wrong",words:[word]},{lessonId:"step",words:[{...word,media:[]}]},{lessonId:"step",words:[{...word,media:[{...audio,url:"https://evil.example/a.mp3"}]}]},{lessonId:"step",words:[word,word]},{lessonId:"step",words:[{...word,tones:["Mi","Bad"]}]}])assert.throws(()=>lib.parseFoundationResponse(value,"step"));});
 test("only align approved tones when consistent with spelling; preserve diacritics",()=>{const p=lib.alignedFoundationTones(word);assert.equal(p.words.flat().map(l=>l.text).join(""),"Ilé");assert.equal(p.words.flat().filter(l=>l.tone).map(l=>l.tone).join(" "),"Re Mi");assert.equal(lib.alignedFoundationTones({...word,tones:["Mi","Re"]}),null);const p2=lib.alignedFoundationTones({...word,yorubaText:"Ọmọ",tones:["Re","Re"]});assert.equal(p2.words.flat().map(l=>l.text).join(""),"Ọmọ");});
 test("API GET uses exact lesson ID and abort signal, no writes",async()=>{let request;const api=load("services/generalApi/lessons/foundationLearner.ts",{"../../axiosInstance":{get:async(url,options)=>{request={url,options};return{data:{data:{lessonId:"step",words:[word]}}};}},"@/lib/lessons/foundationVocabulary":lib});const signal=new AbortController().signal;assert.deepEqual(await api.getLearnerFoundationVocabulary("step",signal),[word]);assert.deepEqual(request,{url:"/lessons/lessons/step/foundation-vocabulary",options:{signal}});});
-test("query keys isolate identity, Step and entitlement; UI hides unapproved/stale data and revalidates",()=>{assert.notDeepEqual(lib.foundationQueryKey("a","s","granted"),lib.foundationQueryKey("b","s","granted"));assert.notDeepEqual(lib.foundationQueryKey("a","s","granted"),lib.foundationQueryKey("a","other","granted"));assert.notDeepEqual(lib.foundationQueryKey("a","s","granted"),lib.foundationQueryKey("a","s","denied"));assert.match(ui,/gcTime:0/);assert.match(ui,/query\.isSuccess&&!query\.isFetching/);assert.match(ui,/if\(!open&&!words\?\.length\)return null/);assert.match(ui,/refetchOnWindowFocus:"always"/);assert.match(ui,/refetchInterval:open\?30000:false/);});
-test("optional intro component leaves existing Start Now unchanged and never writes progress/points",()=>{assert.match(page,/<FoundationVocabulary key=\{lesson.id\} lessonId=\{lesson.id\}/);assert.match(page,/Start Now/);assert.match(page,/router.push\(`\/lesson\/\$\{lesson\?\.courseId\}\/\$\{lesson\?\.id\}`\)/);assert.match(ui,/Skip practice/);assert.match(ui,/Finish practice/);assert.match(ui,/Back to Step/);assert.doesNotMatch(ui,/useLessonContext|useMutation|localStorage|sessionStorage|awardPoints|completeGoal|autoPlay/i);assert.match(ui,/<FoundationWordPronunciation word=\{word\}/);assert.match(sharedMedia,/<audio ref=.*preload="none"/);assert.match(sharedMedia,/audio\?\.pause\(\)/);assert.match(sharedMedia,/key=\{recording.id\+"\|"\+recording.url\}/);});
-test("rendered optional tile is absent for no eligible words/denied learner, and never renders cached media during refetch",()=>{
+test("query keys isolate identity, Step and entitlement; UI hides unapproved/stale data and revalidates",()=>{assert.notDeepEqual(lib.foundationQueryKey("a","s","granted"),lib.foundationQueryKey("b","s","granted"));assert.notDeepEqual(lib.foundationQueryKey("a","s","granted"),lib.foundationQueryKey("a","other","granted"));assert.notDeepEqual(lib.foundationQueryKey("a","s","granted"),lib.foundationQueryKey("a","s","denied"));assert.match(ui,/gcTime:0/);assert.match(ui,/query\.isSuccess\?query.data:undefined/);assert.match(ui,/if\(!open&&!words\?\.length\)return null/);assert.match(ui,/refetchOnWindowFocus:"always"/);assert.match(ui,/refetchInterval:open\?30000:false/);});
+test("optional intro component leaves existing Start Now unchanged and never writes progress/points",()=>{assert.match(page,/<FoundationVocabulary key=\{lesson.id\} lessonId=\{lesson.id\}/);assert.match(page,/Start Now/);assert.match(page,/router.push\(`\/lesson\/\$\{lesson\?\.courseId\}\/\$\{lesson\?\.id\}`\)/);assert.match(ui,/Skip practice/);assert.match(ui,/Finish practice/);assert.match(ui,/Back to Step/);assert.doesNotMatch(ui,/useLessonContext|useMutation|localStorage|sessionStorage|awardPoints|completeGoal|autoPlay/i);assert.match(ui,/<FoundationWordPronunciation word=\{word\}/);assert.match(sharedMedia,/<audio ref=.*preload="none"/);assert.match(sharedMedia,/audio\?\.pause\(\)/);assert.match(sharedMedia,/key=\{JSON.stringify\(recordings.map/);});
+test("rendered optional tile is absent for no eligible words/denied learner, and preserves successful same-scope cards during refetch",()=>{
  let user={id:"u",role:"user"},state="granted",slots=[],cursor=0,queryValue={isSuccess:true,isFetching:false,data:[]},refetches=0;
  const element=(type,props)=>({type,props});
  const react={useState:initial=>{const i=cursor++;if(!(i in slots))slots[i]=initial;return[slots[i],v=>slots[i]=typeof v==="function"?v(slots[i]):v];},useEffect:()=>{},useId:()=>"heading",useRef:()=>({current:null})};
@@ -23,7 +23,8 @@ test("rendered optional tile is absent for no eligible words/denied learner, and
  state="denied";queryValue={isSuccess:true,isFetching:false,data:[word]};assert.equal(tree(),null);
  state="granted";let view=tree();const explore=nodes(view).find(n=>n?.type==="button"&&String(n.props.children).includes("Explore"));
  assert.ok(explore);explore.props.onClick();assert.equal(refetches,1);
- queryValue={isSuccess:true,isFetching:true,data:[word]};view=tree();assert.ok(nodes(view).includes("Checking Foundation Vocabulary…"));assert.ok(!nodes(view).some(n=>n?.type?.name==="WordCard"));
+ queryValue={isSuccess:true,isFetching:true,data:[word]};view=tree();assert.ok(!nodes(view).includes("Checking Foundation Vocabulary…"));assert.ok(nodes(view).some(n=>n?.type?.name==="WordCard"));
+ queryValue={isSuccess:false,isError:true,isFetching:false,data:[word]};view=tree();assert.ok(!nodes(view).some(n=>n?.type?.name==="WordCard"));
  queryValue={isSuccess:true,isFetching:false,data:[word]};view=tree();assert.ok(nodes(view).some(n=>n?.type?.name==="WordCard"));const skip=nodes(view).find(n=>n?.type==="button"&&n.props.children==="Skip practice");skip.props.onClick();view=tree();assert.ok(!nodes(view).some(n=>n?.type?.name==="WordCard"));
  user={id:"",role:"user"};assert.equal(tree(),null);
 });
@@ -131,19 +132,20 @@ test("practice picture remains prominent and both views use the shared compact m
  assert.match(breakdownUi,/<FoundationWordPronunciation word=\{word\} breakdown/);
  assert.doesNotMatch(sharedMedia,/<audio[^>]*\bcontrols\b/);
 });
-test("standalone practice retains conditional voice selector and exact approved recording",()=>{
+test("standalone practice and breakdown share a single unlabeled speaker",()=>{
  const h=mediaHarness(),C=h.components.FoundationWordPronunciation;
  const male={...audio,id:"m",voice:"male",url:audio.url+"2"};
- let tree=h.render(C,{word,breakdown:false});
- assert.ok(!h.nodes(tree).some(n=>n?.type==="select"));
- tree=h.render(C,{word:{...word,media:[audio,male]},breakdown:false});
- const select=h.nodes(tree).find(n=>n?.type==="select");assert.equal(select.props.value,"a");
- assert.deepEqual(h.nodes(select).filter(n=>n?.type==="option").map(n=>n.props.children[0]),["Female voice","Male voice"]);
- select.props.onChange({target:{value:"m"}});tree=h.render(C,{word:{...word,media:[audio,male]},breakdown:false});
- const player=h.nodes(tree).find(n=>typeof n?.type==="function"&&n.type.name==="PronunciationPlayer");assert.equal(player.props.recording.url,male.url);assert.equal(player.key,"m|"+male.url);
+ for(const breakdown of [false,true])for(const w of [word,{...word,media:[audio,male]}]){
+   h.reset();const tree=h.render(C,{word:w,breakdown});
+   assert.ok(!h.nodes(tree).some(n=>n?.type==="select"||n?.type==="option"));
+   assert.ok(!h.nodes(tree).some(n=>typeof n==="string"&&/female voice|male voice|base word pronunciation/i.test(n)));
+   const player=h.nodes(tree).find(n=>n?.type?.name==="PronunciationPlayer");
+   assert.deepEqual(player.props.randomRecordings,w.media);
+   assert.equal(player.props.label,"pronunciation of Ilé");
+ }
 });
 test("speaker plays on user click, pause/end reset the icon, and rejected playback shows an error",async()=>{
- const j=mediaHarness();const childNode=j.components.FoundationWordPronunciation({word,breakdown:true}).props.children[0];j.reset();
+ const j=mediaHarness();const childNode=j.components.FoundationWordPronunciation({word,breakdown:true}).props.children;j.reset();
  let tree=j.render(childNode.type,childNode.props);
  let audioEl=j.nodes(tree).find(n=>n?.type==="audio"),click=j.nodes(tree).find(n=>n?.type==="button");
  let plays=0,pauses=0,reject=false;
@@ -189,4 +191,18 @@ test("breakdown renders only one unlabeled-by-gender speaker, and chooses an app
    }
    assert.deepEqual(played,[audio.url,male.url,male.url,audio.url]);
  }finally{Math.random=original;h.cleanup();}
+});
+
+
+test("original image reuse accepts only same-cloud original versioned images",()=>{
+ const {originalImageUrl}=load("lib/lessons/originalImageUrl.ts");
+ const cloud="dgotesgcy",url="https://res.cloudinary.com/dgotesgcy/image/upload/v1798600255/ZABBOT-J01-S03-B01-IMAGE-bcad81dc54b5.jpg";
+ assert.equal(originalImageUrl(url,cloud),url);
+ for(const bad of ["/_next/image?url="+url,"https://res.cloudinary.com/other/image/upload/v1/a.jpg",url+"?w=64",url.replace("/v1798600255/","/w_64/v1798600255/"),url.replace("/image/","/video/"),url.replace("https:","http:"),"https://evil.example/a.jpg",url.replace(".jpg",".mp4")])assert.equal(originalImageUrl(bad,cloud),null);
+ const editor=read("components/admin/courses/EditContentForm.tsx");
+ assert.match(editor,/Copy original image URL/);
+ assert.match(editor,/navigator.clipboard.writeText\(url\)/);
+ assert.match(editor,/image.naturalWidth < 200/);
+ assert.match(editor,/filePath: reuseImageUrl/);
+ assert.match(editor,/addSingleFile\(\{ data: \{ \.\.\.data, contentId: content.id \}/);
 });

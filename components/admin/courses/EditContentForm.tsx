@@ -9,6 +9,7 @@ import { useAlert } from "next-alert";
 import TextEditor from "@/components/general/TextEditor";
 import { ContentDataType } from "@/types/enums";
 import { CLOUDINARY_CONFIG } from "@/types/interfaces";
+import { originalImageUrl } from "@/lib/lessons/originalImageUrl";
 import {
   useGetAdminLessonWithContents,
   useAddContentFile,
@@ -88,9 +89,12 @@ export const EditContentForm: React.FC<EditContentFormProps> = ({
 
   const [isUploadingToCloudinary, setIsUploadingToCloudinary] = useState(false);
   const { mutate: addFile, isPending: isSavingFile } = useAddContentFile();
-  const { mutate: addSingleFile } = useAddSingleContentFile();
+  const { mutate: addSingleFile, isPending: isAddingSingleFile } = useAddSingleContentFile();
+  const [reuseUrl, setReuseUrl] = useState("");
+  const [reusePending, setReusePending] = useState(false);
+  const reuseImageUrl = originalImageUrl(reuseUrl, CLOUDINARY_CONFIG.cloudName);
   const { mutate: removeFile, isPending: isRemoving } = useDeleteContentFile();
-  const isUploading = isUploadingToCloudinary || isSavingFile;
+  const isUploading = isUploadingToCloudinary || isSavingFile || isAddingSingleFile || reusePending;
 
   const handleFileSelect = async (
     file: File | undefined,
@@ -179,6 +183,57 @@ export const EditContentForm: React.FC<EditContentFormProps> = ({
       setIsUploadingToCloudinary(false);
       console.error("Cloudinary upload failed:", error);
       addAlert("Error", "Failed to upload file, please try again", "error");
+    }
+  };
+
+  const copyImageUrl = async (filePath: string) => {
+    const url = originalImageUrl(filePath, CLOUDINARY_CONFIG.cloudName);
+    if (!url) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      addAlert("Success", "Original image URL copied", "success");
+    } catch {
+      addAlert("Error", "Clipboard unavailable. Open original image and copy its address.", "error");
+    }
+  };
+
+  const reuseImage = async () => {
+    if (!content.id || !reuseImageUrl || isUploading || isRemoving || contentLoadError) return;
+    const existing = contentFiles.find(file => file.contentType === ContentDataType.IMAGE);
+    if (existing?.filePath === reuseImageUrl) {
+      addAlert("Success", "This image is already attached", "success");
+      return;
+    }
+    if (existing && !window.confirm("Replace the current image on this card? The original Cloudinary asset will not be deleted.")) return;
+    setReusePending(true);
+    const success = () => {
+      setReusePending(false);
+      setReuseUrl("");
+      void refetchContent();
+      addAlert("Success", "Existing image reused", "success");
+    };
+    const failure = () => {
+      setReusePending(false);
+      addAlert("Error", "Could not reuse this image. Check its original URL and retry.", "error");
+    };
+    try {
+      // Verify that the original is a usable image, not a missing URL or thumbnail.
+      const image = new window.Image();
+      image.src = reuseImageUrl;
+      await image.decode();
+      if (image.naturalWidth < 200 || image.naturalHeight < 150) {
+        setReusePending(false);
+        addAlert("Error", "This image is too small. Copy the full-size original image URL instead.", "error");
+        return;
+      }
+      const data = { filePath: reuseImageUrl, contentType: ContentDataType.IMAGE };
+      if (existing?.id) {
+        addFile({ contentId: existing.id, lessonId, data }, { onSuccess: success, onError: failure });
+      } else {
+        addSingleFile({ data: { ...data, contentId: content.id } }, { onSuccess: success, onError: failure });
+      }
+    } catch {
+      failure();
     }
   };
 
@@ -497,6 +552,22 @@ export const EditContentForm: React.FC<EditContentFormProps> = ({
                 </div>
               </div>
 
+              <div className="mb-4 space-y-2">
+                <label htmlFor="reuse-image-url" className="block text-sm font-medium text-gray-700">Reuse existing image</label>
+                <input id="reuse-image-url" type="url" value={reuseUrl}
+                  onChange={(event) => setReuseUrl(event.target.value)}
+                  disabled={isUploading || isRemoving || contentLoadError}
+                  placeholder="Paste original Cloudinary image URL"
+                  className="w-full px-3 py-2 text-gray-600 border border-gray-300 rounded-md"/>
+                <p className="text-xs text-gray-600">Copy the original image URL from another card; no download or upload needed.</p>
+                {reuseUrl.trim() && !reuseImageUrl && <p role="status" className="text-xs text-red-700">Use a versioned original Cloudinary image URL, not a browser preview or thumbnail.</p>}
+                <button type="button" onClick={() => void reuseImage()}
+                  disabled={!reuseImageUrl || isUploading || isRemoving || contentLoadError}
+                  className="px-3 py-2 rounded-md border border-blue-700 text-sm text-blue-800 disabled:opacity-50">
+                  {reusePending ? "Checking image…" : "Use this image"}
+                </button>
+              </div>
+
               {isUploading && (
                 <p className="text-xs text-gray-500 mb-3">Uploading file...</p>
               )}
@@ -542,6 +613,12 @@ export const EditContentForm: React.FC<EditContentFormProps> = ({
                         )}
                       </div>
 
+                      {file.contentType === ContentDataType.IMAGE && originalImageUrl(file.filePath, CLOUDINARY_CONFIG.cloudName) && (
+                        <div className="flex flex-col gap-1 text-xs shrink-0">
+                          <button type="button" className="text-blue-700 underline" onClick={() => void copyImageUrl(file.filePath)}>Copy original image URL</button>
+                          <a className="text-blue-700 underline" href={originalImageUrl(file.filePath, CLOUDINARY_CONFIG.cloudName) ?? undefined} target="_blank" rel="noopener noreferrer">Open original image</a>
+                        </div>
+                      )}
                       <button
                         onClick={() => handleRemoveFile(file.id)}
                         disabled={isRemoving || contentLoadError}
@@ -583,3 +660,4 @@ export const EditContentForm: React.FC<EditContentFormProps> = ({
     </div>
   );
 };
+
