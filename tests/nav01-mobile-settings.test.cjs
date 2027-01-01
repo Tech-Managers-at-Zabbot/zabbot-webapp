@@ -207,3 +207,87 @@ test("NAV-03: primary mobile drawer and backdrop stack above Home, Journeys and 
     assert.deepEqual(m.routes, []);
   }
 });
+
+
+// SUB-UX-01: exercise the real CTA with isolated, server-response mocks.
+const ctaPath = path.join(root, "components/dashboard/DashboardSubscribeButton.tsx");
+const ctaSource = fs.readFileSync(ctaPath, "utf8");
+const ctaCompiled = ts.transpileModule(ctaSource, {
+  fileName: ctaPath,
+  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS,
+    esModuleInterop: true, jsx: ts.JsxEmit.ReactJSX },
+  reportDiagnostics: true,
+});
+assert.equal(ctaCompiled.diagnostics.filter(d => d.category === ts.DiagnosticCategory.Error).length, 0);
+function cta({ state = "denied", entitlement = null, userId = "learner", role = "user", language = "english", history = [], billing = null } = {}) {
+  const queries = [];
+  const mocks = {
+    "next/link": def("mockLink"),
+    "react/jsx-runtime": { jsx, jsxs: jsx },
+    "@/contexts/LanguageContext": { useLanguage: () => ({ currentLanguage: language }) },
+    "@/contexts/UserContext": { useUser: () => ({ userDetails: { id: userId, role } }) },
+    "@/lib/subscription-gating/useSubscriptionEntitlement": { useSubscriptionEntitlement: () => ({ state, entitlement }) },
+    "@/services/payment/transactions/api": { getUserPaymentHistory() {}, getUserSubscriptionListing() {} },
+    "@tanstack/react-query": { useQuery: options => {
+      queries.push(options);
+      return { isSuccess: true, data: { data: options.queryKey[0] === "dashboardSubscribeHistory" ? { allUserTransactions: history } : billing } };
+    }},
+  };
+  const m = new Module(ctaPath, module);
+  m.filename = ctaPath;
+  m.paths = Module._nodeModulePaths(path.dirname(ctaPath));
+  m.require = name => {
+    assert.ok(Object.hasOwn(mocks, name), name);
+    return mocks[name];
+  };
+  m._compile(ctaCompiled.outputText, ctaPath);
+  return { link: m.exports.default(), queries };
+}
+test("SUB-UX-01: free learner gets mobile-only direct plans link; prior subscriber gets Renew", () => {
+  const { link, queries } = cta();
+  assert.equal(link.props.children, "Subscribe");
+  assert.equal(link.props.href, "/user-settings?tab=payment&subscribe=1");
+  assert.match(link.props.className, /lg:hidden/);
+  assert.match(link.props.className, /min-h-11/);
+  assert.deepEqual(queries[0].queryKey, ["dashboardSubscribeHistory", "learner"]);
+  assert.equal(cta({ history: [{ userId: "learner", status: "success" }] }).link.props.children, "Renew Subscription");
+  assert.equal(cta({ history: [{ userId: "other", status: "success" }] }).link.props.children, "Subscribe");
+  assert.equal(cta({ language: "yoruba" }).link.props.children, "Ṣe àlábàápín");
+});
+test("SUB-UX-01: paid, unknown, loading, unauthenticated and admin do not see purchase action", () => {
+  for (const input of [
+    { state: "granted", entitlement: { reason: "lifetime_paid" } },
+    { state: "granted", entitlement: { reason: "recurring_period" }, billing: { userId: "learner", trialEndsAt: "2000-01-01" } },
+    { state: "loading" }, { state: "unavailable" }, { userId: "" }, { role: "admin" },
+  ]) assert.equal(cta(input).link, null);
+});
+test("SUB-UX-01: both active trial types open existing billing management, not a second checkout", () => {
+  for (const input of [
+    { state: "granted", entitlement: { reason: "lifetime_trial" } },
+    { state: "granted", entitlement: { reason: "recurring_period" }, billing: { userId: "learner", trialEndsAt: "2999-01-01" } },
+  ]) {
+    const { link } = cta(input);
+    assert.equal(link.props.children, "Subscribe");
+    assert.equal(link.props.href, "/user-settings?tab=payment");
+  }
+  assert.equal(cta({ state: "granted", entitlement: { reason: "recurring_period" }, billing: { userId: "other", trialEndsAt: "2999-01-01" } }).link, null);
+});
+test("SUB-UX-01: only one dashboard CTA, with no changes to desktop or settings flyout", () => {
+  const home = fs.readFileSync(path.join(root, "app/user-dashboard/page.tsx"), "utf8");
+  assert.match(home, /<DashboardSubscribeButton \/>\s*\{\/\* Settings/);
+  for (const pathname of ["/user-dashboard/lessons", "/user-dashboard/steps"]) {
+    const m = mount({ pathname });
+    assert.equal(all(m.render(), n => n.type === "mockSubscribeButton").length, 1);
+    m.open();
+    assert.equal(all(m.render(), n => n.type === "mockSubscribeButton").length, 0);
+  }
+  for (const pathname of ["/user-dashboard", "/admin", "/user-settings", "/payment-page"]) {
+    assert.equal(all(mount({ pathname }).render(), n => n.type === "mockSubscribeButton").length, 0);
+  }
+});
+test("SUB-UX-01: deep link waits for verified payment history and only opens the existing modal without a current plan", () => {
+  const settings = fs.readFileSync(path.join(root, "app/user-settings/page.tsx"), "utf8");
+  assert.match(settings, /!paymentHistorySuccess \|\| paymentHistoryFetching\) return;/);
+  assert.match(settings, /userPaymentHistory\.data\.userCurrentPlan === null\) \{\s*setSubScriptionModalOpen\(true\)/);
+  assert.match(settings, /router\.replace\("\/user-settings\?tab=payment"\)/);
+});
