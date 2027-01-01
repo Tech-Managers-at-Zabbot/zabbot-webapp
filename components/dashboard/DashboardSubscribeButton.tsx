@@ -1,0 +1,61 @@
+"use client";
+
+import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { useUser } from "@/contexts/UserContext";
+import { useSubscriptionEntitlement } from "@/lib/subscription-gating/useSubscriptionEntitlement";
+import { getUserPaymentHistory, getUserSubscriptionListing } from "@/services/payment/transactions/api";
+
+// Presentation only. Existing payment settings and server checkout guards
+// remain the authority on plan eligibility and billing.
+export default function DashboardSubscribeButton() {
+  const { userDetails } = useUser();
+  const { currentLanguage } = useLanguage();
+  const { state, entitlement } = useSubscriptionEntitlement();
+  const userId = userDetails?.id;
+  const isLearner = Boolean(userId) && userDetails?.role !== "admin";
+  const denied = state === "denied";
+  const recurring = state === "granted" && entitlement?.reason === "recurring_period";
+  const history = useQuery({
+    queryKey: ["dashboardSubscribeHistory", userId],
+    queryFn: getUserPaymentHistory,
+    enabled: isLearner && denied,
+    staleTime: 30_000,
+    retry: false,
+  });
+  const billing = useQuery({
+    queryKey: ["dashboardSubscribeBilling", userId],
+    queryFn: getUserSubscriptionListing,
+    enabled: isLearner && recurring,
+    staleTime: 30_000,
+    retry: false,
+  });
+  const record = billing.isSuccess ? billing.data?.data : null;
+  const recurringTrial = recurring && record?.userId === userId &&
+    typeof record?.trialEndsAt === "string" &&
+    new Date(record.trialEndsAt).getTime() > Date.now();
+  const activeTrial = state === "granted" &&
+    (entitlement?.reason === "lifetime_trial" || recurringTrial);
+  if (!isLearner || (!denied && !activeTrial)) return null;
+
+  const transactions: unknown = history.isSuccess ? history.data?.data?.allUserTransactions : null;
+  const previousSubscription = denied && Array.isArray(transactions) &&
+    transactions.some((item) => item?.userId === userId &&
+      ["success", "trialing", "refunded"].includes(item.status));
+  const yoruba = currentLanguage === "yoruba";
+  const label = previousSubscription
+    ? (yoruba ? "Tun ṣe alabapin" : "Renew Subscription")
+    : (yoruba ? "Ṣe àlábàápín" : "Subscribe");
+  // A trial already has a billing relationship. Never start another checkout.
+  const href = denied ? "/user-settings?tab=payment&subscribe=1" : "/user-settings?tab=payment";
+  return (
+    <Link
+      href={href}
+      data-dashboard-subscribe
+      className="lg:hidden inline-flex min-h-11 shrink-0 max-w-[112px] sm:max-w-none items-center justify-center rounded-full bg-[#FFE933] px-3 py-1.5 text-center text-[12px] leading-tight font-bold text-[#012657] shadow-sm hover:bg-[#FFDF52] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#012657]"
+    >
+      {label}
+    </Link>
+  );
+}
