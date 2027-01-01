@@ -11,6 +11,7 @@ import React, {
   useMemo,
 } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { stepHref } from "@/lib/lessons/routeAliases";
 import {
   getLessonWithContents,
   getUserCourse,
@@ -610,7 +611,7 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
 
   const navigateToCompletion = useCallback(async () => {
     if (!ready || activeScope.current !== scope || activeToken.current !== scopeToken) return;
-    router.push(`/lesson/${courseId}/${lessonId}/completed`);
+    router.push(stepHref(courseId, lessonId, "completed"));
   }, [router, courseId, lessonId, ready, scope, scopeToken]);
 
   // Auto-save progress when content or quiz changes
@@ -801,3 +802,4 @@ export const LessonProvider: React.FC<LessonProviderProps> = ({ children }) => {
     <LessonContext.Provider value={value}>{children}</LessonContext.Provider>
   );
 };
+

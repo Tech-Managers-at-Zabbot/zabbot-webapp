@@ -14,6 +14,7 @@ on:
       - "tests/perf01b-dashboard-images.test.cjs"
       - "tests/nav01-mobile-settings.test.cjs"
       - "tests/nav02-settings-flyout.test.cjs"
+      - "tests/nav03-curriculum-route-aliases.test.cjs"
       - "tests/mob01-mobile-responsiveness.test.cjs"
       - "tests/bite-pronunciation.test.cjs"
       - "tests/admin-curriculum-visibility.regression.test.cjs"
@@ -55,6 +56,8 @@ jobs:
         run: node --test tests/nav01-mobile-settings.test.cjs
       - name: NAV-02 dashboard settings flyout stacking regression tests (no API requests)
         run: node --test tests/nav02-settings-flyout.test.cjs
+      - name: NAV-03 curriculum alias regression tests (no API requests)
+        run: node --test tests/nav03-curriculum-route-aliases.test.cjs
       - name: MOB-01B mobile responsiveness source and geometry regression tests (no API requests)
         run: node --test tests/mob01-mobile-responsiveness.test.cjs tests/flashcards-progress-isolation.test.cjs tests/para-sidebar-layout.test.cjs
       - name: CUR-02 Bite tone alignment and optional pronunciation guide tests (no API requests)
