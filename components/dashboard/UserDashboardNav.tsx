@@ -6,6 +6,7 @@ import { useSearchParams, usePathname, useRouter } from "next/navigation";
 import MainDropdown from "../MainDropdown";
 import PremiumMenuIcon from "./PremiumMenuIcon";
 import LanguageToggle from "../languageToggle/LanguageToggle";
+import DashboardSubscribeButton from "./DashboardSubscribeButton";
 import { Modal } from "../general/Modal";
 import InAppButton from "../InAppButton";
 import { CustomSpinner } from "../CustomSpinner";
@@ -26,6 +27,7 @@ const UserDashboardNavbar = ({ showLogo = false }) => {
   const { addAlert } = useAlert();
   const { userDetails, setUserDetails } = useUser();
   const isDashboardRoute = pathname === "/user-dashboard" || pathname.startsWith("/admin");
+  const showSubscribeNav = isDashboardRoute || pathname.startsWith("/user-dashboard/");
 
   const handleLogout = async () => {
     try {
@@ -321,11 +323,11 @@ const UserDashboardNavbar = ({ showLogo = false }) => {
 
   return (
     <nav
-      className={`${isMobileMenuOpen ? "z-[300] lg:z-50" : "z-50"} has-[[data-premium-open=true]]:z-[300] flex justify-between items-center font-[700] text-xs lg:text-xs xl:text-sm leading-[100%] px-[5%] py-[16px] relative`}
+      className={`${isMobileMenuOpen ? "z-[300] lg:z-50" : "z-50"} has-[[data-premium-open=true]]:z-[300] flex justify-between items-center ${showSubscribeNav ? "gap-2 lg:flex-wrap" : ""} font-[700] text-xs lg:text-xs xl:text-sm leading-[100%] px-[5%] py-[16px] relative`}
       style={{ fontFamily: "Lexend", backgroundColor: backgroundColor }}
     >
       {/* Desktop Navigation */}
-      <section className="hidden lg:flex items-center gap-[20px] xl:gap-[60px]">
+      <section className={`hidden lg:flex items-center ${showSubscribeNav ? "min-w-0 flex-wrap gap-3 xl:gap-5 2xl:gap-8" : "gap-[20px] xl:gap-[60px]"}`}>
         {showLogo && (
           <div className="flex-shrink-0">
             <div className="relative w-[156px] h-[46.91px]">
@@ -340,7 +342,7 @@ const UserDashboardNavbar = ({ showLogo = false }) => {
           </div>
         )}
 
-        <div className="flex gap-x-[32px] gap-y-[16px] xl:gap-x-[40px] xl:gap-y-0">
+        <div className={`flex ${showSubscribeNav ? "flex-wrap gap-x-2 gap-y-2 xl:gap-x-4 2xl:gap-x-8" : "gap-x-[32px] gap-y-[16px] xl:gap-x-[40px] xl:gap-y-0"}`}>
           {userDashboardDetails.map((item, index) => (
             <nav
               className={`flex hover:cursor-${!item.disabled ? "pointer" : "not-allowed"
@@ -351,7 +353,7 @@ const UserDashboardNavbar = ({ showLogo = false }) => {
                   : item.disabled
                     ? ""
                     : "#FFE933"
-                }] rounded-4xl px-[16px] text-[${pathname === item.route.split("?")[0] &&
+                }] rounded-4xl ${showSubscribeNav ? "px-2 xl:px-3 2xl:px-4" : "px-[16px]"} text-[${pathname === item.route.split("?")[0] &&
                   currentTab ===
                   new URLSearchParams(item.route.split("?")[1]).get("tab")
                   ? "#162B6E"
@@ -488,6 +490,11 @@ const UserDashboardNavbar = ({ showLogo = false }) => {
           )}
         </div>
       </section>
+
+      {/* Home has its own mobile logo-row CTA; desktop uses this shared nav. */}
+      {showSubscribeNav && !isMobileMenuOpen && (
+        <DashboardSubscribeButton placement={pathname === "/user-dashboard" ? "desktop" : "all"} />
+      )}
 
       {/* Language Toggle - Always visible */}
       {isDashboardRoute &&
