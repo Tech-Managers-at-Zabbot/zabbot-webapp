@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useUser } from "@/contexts/UserContext";
 import { useSubscriptionEntitlement } from "@/lib/subscription-gating/useSubscriptionEntitlement";
-import { getUserPaymentHistory, getUserSubscriptionListing } from "@/services/payment/transactions/api";
+import { getUserPaymentHistory } from "@/services/payment/transactions/api";
 
 // Presentation only. Existing payment settings and server checkout guards
 // remain the authority on plan eligibility and billing.
@@ -24,23 +24,11 @@ export default function DashboardSubscribeButton({ placement = "all" }: { placem
     staleTime: 30_000,
     retry: false,
   });
-  const billing = useQuery({
-    queryKey: ["dashboardSubscribeBilling", userId],
-    queryFn: getUserSubscriptionListing,
-    enabled: isAuthenticated && recurring,
-    staleTime: 30_000,
-    retry: false,
-  });
-  const record = billing.isSuccess ? billing.data?.data : null;
-  const recurringTrial = recurring && record?.userId === userId &&
-    typeof record?.trialEndsAt === "string" &&
-    new Date(record.trialEndsAt).getTime() > Date.now();
-  const activeTrial = state === "granted" &&
-    (entitlement?.reason === "lifetime_trial" || recurringTrial);
-  // Never hide this navigation action while account data is loading or unavailable.
-  // A confirmed paid account receives management rather than a purchase prompt.
-  const manage = state === "granted" && !activeTrial &&
-    (recurring || entitlement?.reason === "lifetime_paid");
+  // Paid periods and verified trials both have an existing subscription to manage.
+  // The recurring entitlement covers monthly and annual paid/trial periods.
+  // No second billing lookup is needed to distinguish them for this label.
+  const manage = state === "granted" &&
+    (recurring || entitlement?.reason === "lifetime_paid" || entitlement?.reason === "lifetime_trial");
 
   const transactions: unknown = history.isSuccess ? history.data?.data?.allUserTransactions : null;
   const previousSubscription = denied && Array.isArray(transactions) &&
@@ -54,7 +42,7 @@ export default function DashboardSubscribeButton({ placement = "all" }: { placem
       : (yoruba ? "Ṣe àlábàápín" : "Subscribe");
   // Known paid/trial accounts go to management. Otherwise the existing payment
   // page verifies billing history before opening plans; a link cannot start checkout.
-  const href = manage || activeTrial ? "/user-settings?tab=payment" : "/user-settings?tab=payment&subscribe=1";
+  const href = manage ? "/user-settings?tab=payment" : "/user-settings?tab=payment&subscribe=1";
   return (
     <Link
       href={href}
