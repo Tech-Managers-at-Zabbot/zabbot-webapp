@@ -52,7 +52,7 @@ const UserSettings = () => {
     data: userProfile,
     // isLoading: userDataLoading
   } = useGetSingleUserData();
-  const { data: userPaymentHistory, isLoading: paymentHistoryLoading } =
+  const { data: userPaymentHistory, isLoading: paymentHistoryLoading, isFetching: paymentHistoryFetching, isSuccess: paymentHistorySuccess } =
     useGetUserPaymentHistory();
   const { data: subscriptionListing } = useGetUserSubscriptionListing();
   const { mutate: subscriptionCancellation, isPending: subscriptionCancellationLoading } = useUserSubscriptionCancellation();
@@ -63,6 +63,19 @@ const UserSettings = () => {
     setMenukeyword(defaultTab);
   }, [defaultTab]);
   const [subscriptionModalOpen, setSubScriptionModalOpen] = useState(false);
+
+  // The mobile Subscribe action deep-links to the existing plans modal.
+  // Wait for the actual billing response; do not offer a second checkout
+  // to an account that already has a current plan.
+  const openPlansRequested = searchParams.get("subscribe") === "1";
+  useEffect(() => {
+    if (!openPlansRequested || defaultTab !== "payment" ||
+        !paymentHistorySuccess || paymentHistoryFetching) return;
+    if (userPaymentHistory?.data && userPaymentHistory.data.userCurrentPlan === null) {
+      setSubScriptionModalOpen(true);
+    }
+    router.replace("/user-settings?tab=payment");
+  }, [openPlansRequested, defaultTab, paymentHistorySuccess, paymentHistoryFetching, userPaymentHistory, router]);
   const [paymentHistory, setPaymentHistory] = useState([]);
   const [currentPlan, setCurrentPlan] = useState("no-subscription");
 

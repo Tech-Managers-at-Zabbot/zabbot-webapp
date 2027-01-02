@@ -6,6 +6,7 @@ import { useUser } from "@/contexts/UserContext";
 import { useCurrentLearnerFirstName } from "@/hooks/useCurrentLearnerFirstName";
 import { useTheme } from "@/contexts/ThemeProvider";
 import SettingsBreadcrumb from "@/components/dashboard/SettingsBreadcrumb";
+import DashboardSubscribeButton from "@/components/dashboard/DashboardSubscribeButton";
 import { usePageLanguage } from "@/contexts/LanguageContext";
 import {
   WordForTheDay,
@@ -216,6 +217,7 @@ const Dashboard = () => {
                   </div>
                 </div>
 
+                <DashboardSubscribeButton placement="mobile" />
                 {/* Settings → visible on mobile here, hidden on desktop */}
                 <div className="relative z-30 flex lg:hidden">
                   <SettingsBreadcrumb isDark={theme === "dark"} />
