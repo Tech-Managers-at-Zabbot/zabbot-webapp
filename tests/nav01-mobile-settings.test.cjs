@@ -283,16 +283,24 @@ test("SUB-UX-01C: confirmed paid accounts have a visible management link, not a 
     assert.equal(link.props.href, "/user-settings?tab=payment");
   }
 });
-test("SUB-UX-01: both active trial types open existing billing management, not a second checkout", () => {
-  for (const input of [
-    { state: "granted", entitlement: { reason: "lifetime_trial" } },
-    { state: "granted", entitlement: { reason: "recurring_period" }, billing: { userId: "learner", trialEndsAt: "2999-01-01" } },
-  ]) {
-    const { link } = cta(input);
-    assert.equal(link.props.children, "Subscribe");
-    assert.equal(link.props.href, "/user-settings?tab=payment");
+test("SUB-UX-01D: monthly, annual and lifetime trials show Manage Subscription without a second billing lookup", () => {
+  for (const role of ["user", "admin"]) {
+    for (const placement of ["all", "desktop", "mobile"]) {
+      for (const entitlement of [
+        { reason: "recurring_period", planType: "monthly" },
+        { reason: "recurring_period", planType: "annual" },
+        { reason: "lifetime_trial", planType: "lifetime" },
+      ]) {
+        for (const language of ["english", "yoruba"]) {
+          const { link, queries } = cta({ role, placement, state: "granted", entitlement, language });
+          assert.equal(link.props.children, language === "yoruba" ? "Ṣàkóso àlábàápín" : "Manage Subscription");
+          assert.equal(link.props.href, "/user-settings?tab=payment");
+          assert.equal(queries.length, 1);
+          assert.equal(queries[0].enabled, false);
+        }
+      }
+    }
   }
-  assert.equal(cta({ state: "granted", entitlement: { reason: "recurring_period" }, billing: { userId: "other", trialEndsAt: "2999-01-01" } }).link.props.children, "Manage Subscription");
 });
 test("SUB-UX-01B: admin and learner receive identical subscription-status decisions", () => {
   for (const placement of ["all", "desktop", "mobile"]) {
