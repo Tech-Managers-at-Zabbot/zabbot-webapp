@@ -37,18 +37,24 @@ export default function DashboardSubscribeButton({ placement = "all" }: { placem
     new Date(record.trialEndsAt).getTime() > Date.now();
   const activeTrial = state === "granted" &&
     (entitlement?.reason === "lifetime_trial" || recurringTrial);
-  if (!isAuthenticated || (!denied && !activeTrial)) return null;
+  // Never hide this navigation action while account data is loading or unavailable.
+  // A confirmed paid account receives management rather than a purchase prompt.
+  const manage = state === "granted" && !activeTrial &&
+    (recurring || entitlement?.reason === "lifetime_paid");
 
   const transactions: unknown = history.isSuccess ? history.data?.data?.allUserTransactions : null;
   const previousSubscription = denied && Array.isArray(transactions) &&
     transactions.some((item) => item?.userId === userId &&
       ["success", "trialing", "refunded"].includes(item.status));
   const yoruba = currentLanguage === "yoruba";
-  const label = previousSubscription
-    ? (yoruba ? "Tún ṣe àlábàápín" : "Renew Subscription")
-    : (yoruba ? "Ṣe àlábàápín" : "Subscribe");
-  // A trial already has a billing relationship. Never start another checkout.
-  const href = denied ? "/user-settings?tab=payment&subscribe=1" : "/user-settings?tab=payment";
+  const label = manage
+    ? (yoruba ? "Ṣàkóso àlábàápín" : "Manage Subscription")
+    : previousSubscription
+      ? (yoruba ? "Tún ṣe àlábàápín" : "Renew Subscription")
+      : (yoruba ? "Ṣe àlábàápín" : "Subscribe");
+  // Known paid/trial accounts go to management. Otherwise the existing payment
+  // page verifies billing history before opening plans; a link cannot start checkout.
+  const href = manage || activeTrial ? "/user-settings?tab=payment" : "/user-settings?tab=payment&subscribe=1";
   return (
     <Link
       href={href}

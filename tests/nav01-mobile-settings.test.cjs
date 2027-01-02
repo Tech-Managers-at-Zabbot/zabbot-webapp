@@ -258,12 +258,30 @@ test("SUB-UX-01: free learner gets direct plans link on every viewport; prior su
   assert.equal(cta({ history: [{ userId: "other", status: "success" }] }).link.props.children, "Subscribe");
   assert.equal(cta({ language: "yoruba" }).link.props.children, "Ṣe àlábàápín");
 });
-test("SUB-UX-01: paid, unknown, loading and unauthenticated accounts do not see purchase action", () => {
+test("SUB-UX-01C: subscription action remains visible during account loading, lookup failure, and missing profile data", () => {
+  for (const role of ["user", "admin"]) {
+    for (const placement of ["all", "desktop", "mobile"]) {
+      for (const input of [
+        { state: "loading" }, { state: "unavailable" }, { userId: "" },
+        { state: "granted", entitlement: null }
+      ]) {
+        const { link } = cta({ ...input, role, placement });
+        assert.equal(link.props.children, "Subscribe");
+        assert.equal(link.props.href, "/user-settings?tab=payment&subscribe=1");
+      }
+    }
+  }
+});
+test("SUB-UX-01C: confirmed paid accounts have a visible management link, not a purchase prompt", () => {
   for (const input of [
     { state: "granted", entitlement: { reason: "lifetime_paid" } },
     { state: "granted", entitlement: { reason: "recurring_period" }, billing: { userId: "learner", trialEndsAt: "2000-01-01" } },
-    { state: "loading" }, { state: "unavailable" }, { userId: "" }, { role: "admin", state: "granted", entitlement: { reason: "lifetime_paid" } },
-  ]) assert.equal(cta(input).link, null);
+    { state: "granted", entitlement: { reason: "recurring_period" }, billing: null },
+  ]) {
+    const { link } = cta(input);
+    assert.equal(link.props.children, "Manage Subscription");
+    assert.equal(link.props.href, "/user-settings?tab=payment");
+  }
 });
 test("SUB-UX-01: both active trial types open existing billing management, not a second checkout", () => {
   for (const input of [
@@ -274,14 +292,14 @@ test("SUB-UX-01: both active trial types open existing billing management, not a
     assert.equal(link.props.children, "Subscribe");
     assert.equal(link.props.href, "/user-settings?tab=payment");
   }
-  assert.equal(cta({ state: "granted", entitlement: { reason: "recurring_period" }, billing: { userId: "other", trialEndsAt: "2999-01-01" } }).link, null);
+  assert.equal(cta({ state: "granted", entitlement: { reason: "recurring_period" }, billing: { userId: "other", trialEndsAt: "2999-01-01" } }).link.props.children, "Manage Subscription");
 });
 test("SUB-UX-01B: admin and learner receive identical subscription-status decisions", () => {
   for (const placement of ["all", "desktop", "mobile"]) {
     for (const role of ["user", "admin"]) {
       assert.equal(cta({ role, placement }).link.props.children, "Subscribe");
       assert.equal(cta({ role, placement, history: [{ userId: "learner", status: "success" }] }).link.props.children, "Renew Subscription");
-      assert.equal(cta({ role, placement, state: "granted", entitlement: { reason: "lifetime_paid" } }).link, null);
+      assert.equal(cta({ role, placement, state: "granted", entitlement: { reason: "lifetime_paid" } }).link.props.children, "Manage Subscription");
       assert.equal(cta({ role, placement, state: "granted", entitlement: { reason: "lifetime_trial" } }).link.props.href, "/user-settings?tab=payment");
     }
   }
